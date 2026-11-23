@@ -6,10 +6,13 @@
 *.parquet
 *.joblib
 demo_analyzer/data/processed/temporal_dataset.npz
+demo_analyzer/data/processed/awareness_dataset.npz
 demo_analyzer/data/processed/m7_temporal/
 demo_analyzer/data/processed/m7_temporal_rocm/
 !demo_analyzer/models/temporal/*.json
 !demo_analyzer/models/temporal/*.pt
+!demo_analyzer/models/awareness/*.json
+!demo_analyzer/models/awareness/*.pt
 
 # Byte-compiled / optimized / DLL files
 __pycache__/

@@ -36,7 +36,8 @@ class DemoAdapter:
 
     def get_ticks(self) -> pd.DataFrame:
         ticks = self.parser.get_player_ticks_df().copy()
-        ticks = ticks.replace([float("inf"), float("-inf")], float("nan"))
+        numeric = ticks.select_dtypes(include="number").columns
+        ticks[numeric] = ticks[numeric].replace([float("inf"), float("-inf")], float("nan"))
         ticks = ticks.dropna(subset=["tick", "steamid", "X", "Y", "Z", "yaw", "pitch"])
 
         if ticks.empty:
@@ -64,6 +65,7 @@ class DemoAdapter:
         rows.extend(self._normalize_shots())
         rows.extend(self._normalize_hits())
         rows.extend(self._normalize_kills())
+        rows.extend(self._normalize_footsteps())
 
         if not rows:
             return pd.DataFrame(columns=["source", "match_id", "player_id", "source_player_id", "identity_scope", "label", "tick", "event_type"])
@@ -109,6 +111,25 @@ class DemoAdapter:
             row["weapon"] = shot.weapon.strip()
             rows.append(row)
 
+        return rows
+
+    def _normalize_footsteps(self) -> list[dict]:
+        getter = getattr(self.parser, "get_footsteps", None)
+        if getter is None:
+            return []
+        rows = []
+        for footstep in getter().itertuples(index=False):
+            tick = safe_int(footstep.tick)
+            steamid = safe_int(footstep.user_steamid)
+            if tick is None or not is_valid_player(steamid, footstep.user_name):
+                continue
+            row = self._base_event("footstep", tick, steamid, footstep.user_name)
+            row.update({
+                "x": safe_float(footstep.user_X),
+                "y": safe_float(footstep.user_Y),
+                "z": safe_float(footstep.user_Z),
+            })
+            rows.append(row)
         return rows
 
     def _normalize_hits(self) -> list[dict]:

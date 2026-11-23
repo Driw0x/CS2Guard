@@ -2140,6 +2140,16 @@ python demo_analyzer/scripts/train_temporal.py --device cuda --models transforme
 记录的 WSL2 Ubuntu 24.04 / Python 3.12.3 / PyTorch 2.9.1 / ROCm 7.2 运行使用 **AMD Radeon RX 7800 XT**。batch 1 在 100 次重复上的推理中位数为 0.520 ms，p95 为 0.951 ms；batch 256 中位数为 1.069 ms，约每秒 239,474 个序列。详细指标、bundle、训练历史、CPU/GPU 基准数据、遮挡 JSON 和十张图保留在被忽略的 `demo_analyzer/data/processed/m7_temporal_rocm/`。选定的 9,825 参数 bundle 保存在 `demo_analyzer/models/temporal/transformer_v1.pt`，相邻元数据中记录了 ROCm 环境。这些结果复用了已评估过的 M5 测试比赛，不构成独立验证。分数仍是未校准的检查优先级，而不是作弊概率或证据。
 
 <a id="future-milestones"></a>
+# M8 - Awareness 分析工程实现
+
+M8 现在具备可执行的工程路径。Demo 和 CS2CD 适配器保留队伍、存活状态、姿态和 `approximate_spotted_by` tick 遥测，并将 `player_footstep` 与射击、命中和击杀一起规范化。每个射击窗口优先选择关联受害者；没有关联受害者时，选择射击 tick 上离准星最近的存活敌人。Awareness 序列记录目标可用性、角距离、直接发现、隐藏对齐、最近直接发现、最近队友发现，以及最近敌方声音的距离和时间。
+
+`build_awareness_dataset.py` 直接处理原始 CS2CD JSON/Parquet 对，不覆盖 M3 输出。它生成增强窗口、聚合 awareness 特征和 15 通道融合时序 NPZ。`train_awareness.py` 使用六个 M7 瞄准通道和九个 awareness 通道训练 Transformer。`evaluate_awareness.py` 在对齐的验证和测试样本上比较 M8 与冻结 M7。门槛要求 ROC-AUC 和 PR-AUC 的下降不超过 0.01，配对 bootstrap 下界高于 -0.02，并且在相同验证召回率下 FPR 增幅不超过两个百分点。
+
+Demo Analyzer 可加载 M8 bundle，并报告 awareness 百分位、上下文和信号来源。执行 `awpy get` 显式下载地图数据后，`--visibility-check hybrid` 可添加 Awpy 静态地图射线诊断；射线结果不会替代遥测，也不会影响模型输入。静态几何不能完整表示烟雾、门和所有动态物体。
+
+完整的 397,487 窗口构建和冻结非回归门槛均已完成。在 91,172 个留出测试窗口上，M8 的玩家-比赛 ROC-AUC 为 0.9366，PR-AUC 为 0.8979；冻结 M7 分别为 0.8282 和 0.7499。按比赛配对 bootstrap 的差值为 ROC-AUC +0.1083（95% CI 0.0829–0.1371）和 PR-AUC +0.1480（0.1021–0.1978）。在 M7 验证召回率下，测试 FPR 从 13.93% 降至 1.24%；所有门槛检查均通过。融合 bundle 保存在 `demo_analyzer/models/awareness/transformer_v1.pt`。CS2CD 标签描述一般作弊，不是独立确认的 wallhack。Awareness 分数仍是未校准的审查信号，不是概率或证据。
+
 # 未来里程碑
 
-M8 至 M10 仍属未来工作。M7 仍需独立阳性验证、运行阈值选择和校准。上述 M6 验证限制依然可见，而非被转化为不支持的科学声明。
+M9 和 M10 仍属未来工作。M7 与 M8 仍需独立阳性验证、运行阈值选择和校准。M6 的验证限制继续保留。

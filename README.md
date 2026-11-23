@@ -24,15 +24,15 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-To analyze a demo, provide a `.dem` file and a trusted M5 `.joblib` model with its adjacent `.json` metadata. Adapt the input paths to your files:
+To analyze a demo with the validated fused M8 model, provide a `.dem` file and adapt the input path:
 
 ```powershell
-.\.venv\Scripts\cs2guard.exe analyze '.\demo_analyzer\data\raw\train_sources\demo\test.dem' --model '.\demo_analyzer\models\supervised\random_forest_v1.joblib' --output '.\demo_analyzer\data\processed\manual_analysis'
+.\.venv\Scripts\cs2guard.exe analyze '.\demo_analyzer\data\raw\train_sources\demo\test.dem' --model '.\demo_analyzer\models\awareness\transformer_v1.pt' --visibility-check telemetry --output '.\demo_analyzer\data\processed\manual_analysis'
 ```
 
 Open `demo_analyzer/data/processed/manual_analysis/report.md` for rankings and PNG links; `report.json` contains all scored windows. Without `--output`, reports go to `<demo stem>_analysis/` in the working directory.
 
-A fresh clone includes model metadata, but no trained model or demos: `.joblib` and `.dem` files are ignored by Git. Installation and tests require neither. Inference requires both and never trains a model; see [model prerequisites](docs/demo_analyzer_memory.md#reproducible-validation) for the separate training procedure and dataset requirement.
+A fresh clone includes the validated M8 bundle and metadata, but no demos: `.dem` files are ignored by Git. Inference never trains a model; see [model prerequisites](docs/demo_analyzer_memory.md#reproducible-validation) for the separate reproducibility procedure and dataset requirement.
 
 ## Contents
 
@@ -314,22 +314,40 @@ These are internal results on the previously used M5 test matches, not independe
 
 Extend behavioral detection beyond aim to investigate suspicious enemy awareness.
 
-* [ ] Determine enemy visibility at each relevant tick
-* [ ] Compute crosshair alignment with enemies
-* [ ] Detect crosshair tracking of non-visible enemies
-* [ ] Analyze pre-aim behavior
-* [ ] Analyze prefire timing
-* [ ] Account for recently visible enemies
-* [ ] Account for teammate information when possible
-* [ ] Account for sound-related information when possible
-* [ ] Build awareness-related features
-* [ ] Define an Awareness Anomaly Score
-* [ ] Evaluate false positives on legitimate players
-* [ ] Integrate awareness signals into the global suspicion score
+* [x] Determine enemy visibility at each relevant tick
+* [x] Compute crosshair alignment with enemies
+* [x] Detect crosshair tracking of non-visible enemies
+* [x] Analyze pre-aim behavior
+* [x] Analyze prefire timing
+* [x] Account for recently visible enemies
+* [x] Account for teammate information when possible
+* [x] Account for sound-related information when possible
+* [x] Build awareness-related features
+* [x] Define an Awareness Anomaly Score
+* [x] Evaluate false positives on legitimate players
+* [x] Integrate awareness signals into the global suspicion score
 
 Interpret awareness in context: sound, teammates, common angles and game sense can explain apparent anticipation.
 
-**Milestone result:** CS2Guard combines aim-related and enemy-awareness signals when evaluating suspicious behavior.
+### M8 implementation and self-test
+
+Engineering support and the frozen non-regression gate are complete. Demo spotting telemetry is primary; optional Awpy raycasts are diagnostic only. The validated fused model is stored in `demo_analyzer/models/awareness/transformer_v1.pt`.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -e ".[dev,maps]"
+.\.venv\Scripts\python.exe -m pytest -q --basetemp=.pytest_tmp
+.\.venv\Scripts\awpy.exe get
+.\.venv\Scripts\python.exe demo_analyzer/scripts/build_awareness_dataset.py --workers 4
+.\.venv\Scripts\python.exe demo_analyzer/scripts/train_awareness.py --device auto
+.\.venv\Scripts\python.exe demo_analyzer/scripts/evaluate_awareness.py --bootstrap-draws 1000
+cs2guard analyze match.dem --model demo_analyzer/models/awareness/transformer_v1.pt --visibility-check telemetry
+```
+
+Use `--visibility-check hybrid` after `awpy get` to add a static-map raycast diagnostic. No map data is downloaded during analysis. Inspect `report.md` and `report.json`; awareness values are contextual inspection signals, not proof of wallhack use.
+
+On the frozen 91,172-window test split, M8 reaches player-match ROC-AUC 0.9366 and PR-AUC 0.8979, versus 0.8282 and 0.7499 for frozen M7. Paired match bootstrap differences are +0.1083 ROC-AUC (95% CI 0.0829–0.1371) and +0.1480 PR-AUC (0.1021–0.1978). At M7's validation recall, test FPR falls from 13.93% to 1.24%. All three gate checks pass. Labels still identify general cheating, not independently confirmed wallhack use.
+
+**Milestone result:** CS2Guard now combines aim-related and enemy-awareness signals in the validated M8 model.
 
 ---
 

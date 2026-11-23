@@ -12,14 +12,16 @@ def main(argv: list[str] | None = None) -> int:
         sys.stdout.reconfigure(errors="backslashreplace")
     parser = argparse.ArgumentParser(prog="cs2guard")
     commands = parser.add_subparsers(dest="command", required=True)
-    analyze = commands.add_parser("analyze", help="Analyze a CS2 demo with a persisted M5 or M7 model")
+    analyze = commands.add_parser("analyze", help="Analyze a CS2 demo with a persisted M5, M7, or M8 model")
     analyze.add_argument("demo", type=Path)
-    analyze.add_argument("--model", type=Path, required=True, help="M5 .joblib or M7 .pt model; adjacent .json metadata required")
+    analyze.add_argument("--model", type=Path, required=True, help="M5 .joblib or M7/M8 .pt model; adjacent .json metadata required")
     analyze.add_argument("--output", type=Path, help="Report directory (default: <demo stem>_analysis)")
+    analyze.add_argument("--visibility-check", choices=("telemetry", "hybrid"), default="telemetry",
+                         help="Use demo telemetry only, or add optional static-map raycast diagnostics")
     args = parser.parse_args(argv)
     output = args.output or Path(f"{args.demo.stem}_analysis")
     try:
-        report = analyze_demo(args.demo, args.model, output)
+        report = analyze_demo(args.demo, args.model, output, visibility_check=args.visibility_check)
     except Exception as error:
         print(f"Analysis failed: {str(error) or type(error).__name__}", file=sys.stderr)
         return 2

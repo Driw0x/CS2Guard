@@ -250,7 +250,9 @@ class DatasetBuilder:
         if missing_event_columns:
             raise ValueError(f'Missing canonical event columns: {missing_event_columns}')
 
-        ticks = ticks.replace([float('inf'), float('-inf')], float('nan'))
+        ticks = ticks.copy()
+        numeric = ticks.select_dtypes(include='number').columns
+        ticks[numeric] = ticks[numeric].replace([float('inf'), float('-inf')], float('nan'))
         ticks = ticks.dropna(subset=['match_id', 'player_id', 'tick', 'x', 'y', 'z', 'yaw', 'pitch']).copy()
         shots = events[events['event_type'] == 'shot'].copy()
 
@@ -282,7 +284,11 @@ class DatasetBuilder:
             weapon = getattr(shot, 'weapon', None)
 
             for offset, tick in enumerate(window.itertuples(index=False)):
-                rows.append({'window_id': window_id, 'source': shot.source, 'match_id': shot.match_id, 'player_id': shot.player_id, 'source_player_id': shot.source_player_id, 'identity_scope': shot.identity_scope, 'label': shot.label, 'weapon': weapon, 'shot_tick': shot_tick, 'window_offset': offset, 'tick': int(tick.tick), 'x': float(tick.x), 'y': float(tick.y), 'z': float(tick.z), 'yaw': float(tick.yaw), 'pitch': float(tick.pitch)})
+                row = {'window_id': window_id, 'source': shot.source, 'match_id': shot.match_id, 'player_id': shot.player_id, 'source_player_id': shot.source_player_id, 'identity_scope': shot.identity_scope, 'label': shot.label, 'weapon': weapon, 'shot_tick': shot_tick, 'window_offset': offset, 'tick': int(tick.tick), 'x': float(tick.x), 'y': float(tick.y), 'z': float(tick.z), 'yaw': float(tick.yaw), 'pitch': float(tick.pitch)}
+                for column in ('team_name', 'team_num', 'is_alive', 'duck_amount', 'approximate_spotted_by'):
+                    if column in window.columns:
+                        row[column] = getattr(tick, column)
+                rows.append(row)
 
         return pd.DataFrame(rows)
 

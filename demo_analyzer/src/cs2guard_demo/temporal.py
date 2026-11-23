@@ -35,8 +35,9 @@ def _angular_delta(values: np.ndarray) -> np.ndarray:
     return (np.diff(values) + 180.0) % 360.0 - 180.0
 
 
-def sequence_channels(window: pd.DataFrame, tick_rate: float = TICK_RATE) -> np.ndarray:
-    """Convert one canonical tick window to six aim-kinematic channels."""
+def sequence_channels(window: pd.DataFrame, tick_rate: float = TICK_RATE, channels: list[str] | None = None) -> np.ndarray:
+    """Convert one canonical tick window to requested M7/M8 channels."""
+    channels = TEMPORAL_CHANNELS if channels is None else channels
     if tick_rate <= 0:
         raise ValueError("tick_rate must be greater than zero")
     required = {"tick", "yaw", "pitch"}
@@ -68,10 +69,16 @@ def sequence_channels(window: pd.DataFrame, tick_rate: float = TICK_RATE) -> np.
     yaw_acceleration[2:] = np.diff(yaw_velocity[1:]) / dt[1:]
     pitch_acceleration[2:] = np.diff(pitch_velocity[1:]) / dt[1:]
     angular_acceleration = np.hypot(yaw_acceleration, pitch_acceleration)
-    sequence = np.column_stack((
-        yaw_velocity, pitch_velocity, angular_speed,
-        yaw_acceleration, pitch_acceleration, angular_acceleration,
-    )).astype(np.float32)
+    values = dict(zip(TEMPORAL_CHANNELS, (
+        yaw_velocity, pitch_velocity, angular_speed, yaw_acceleration,
+        pitch_acceleration, angular_acceleration,
+    )))
+    for channel in channels:
+        if channel not in values:
+            if channel not in ordered:
+                raise ValueError(f"Missing temporal channel: {channel}")
+            values[channel] = ordered[channel].to_numpy(dtype=np.float32)
+    sequence = np.column_stack([values[channel] for channel in channels]).astype(np.float32)
     if not np.isfinite(sequence).all():
         raise ValueError("Temporal sequence contains non-finite values")
     return sequence
@@ -109,6 +116,7 @@ def build_sequence_arrays(
     features: pd.DataFrame,
     *,
     splits: dict[str, set[str]] | None = None,
+    channels: list[str] | None = None,
 ) -> dict[str, np.ndarray]:
     """Build aligned sequence arrays from canonical windows and M5 feature rows."""
     required = {"window_id", "match_id", "player_id", "label"}
@@ -128,7 +136,7 @@ def build_sequence_arrays(
         if window is None or split is None:
             continue
         try:
-            sequence = sequence_channels(window)
+            sequence = sequence_channels(window, channels=channels)
         except ValueError:
             continue
         sequences.append(sequence)
@@ -152,6 +160,7 @@ def build_sequence_arrays_from_csv(
     *,
     splits: dict[str, set[str]],
     chunk_size: int = 500_000,
+    channels: list[str] | None = None,
 ) -> dict[str, np.ndarray]:
     """Stream the multi-gigabyte canonical window CSV without retaining tick rows."""
     if chunk_size <= 0:
@@ -161,7 +170,8 @@ def build_sequence_arrays_from_csv(
         raise ValueError("Temporal feature window_id values must be unique")
     split_by_match = {match: name for name, matches in splits.items() for match in matches}
     index_by_window = {str(window_id): index for index, window_id in enumerate(rows["window_id"])}
-    sequences = np.empty((len(rows), WINDOW_SIZE, len(TEMPORAL_CHANNELS)), dtype=np.float32)
+    channels = TEMPORAL_CHANNELS if channels is None else channels
+    sequences = np.empty((len(rows), WINDOW_SIZE, len(channels)), dtype=np.float32)
     valid = np.zeros(len(rows), dtype=bool)
     carry = pd.DataFrame()
 
@@ -171,12 +181,13 @@ def build_sequence_arrays_from_csv(
             if index is None:
                 continue
             try:
-                sequences[index] = sequence_channels(window)
+                sequences[index] = sequence_channels(window, channels=channels)
             except ValueError:
                 continue
             valid[index] = True
 
-    reader = pd.read_csv(path, usecols=["window_id", "window_offset", "tick", "yaw", "pitch"], chunksize=chunk_size)
+    direct_channels = [channel for channel in channels if channel not in TEMPORAL_CHANNELS]
+    reader = pd.read_csv(path, usecols=["window_id", "window_offset", "tick", "yaw", "pitch", *direct_channels], chunksize=chunk_size)
     for chunk in reader:
         chunk = chunk[chunk["window_id"].astype(str).isin(index_by_window)]
         if chunk.empty and carry.empty:
@@ -204,7 +215,7 @@ def build_sequence_arrays_from_csv(
     }
 
 
-def build_inference_sequences(windows: pd.DataFrame, features: pd.DataFrame) -> tuple[np.ndarray, pd.DataFrame]:
+def build_inference_sequences(windows: pd.DataFrame, features: pd.DataFrame, *, channels: list[str] | None = None) -> tuple[np.ndarray, pd.DataFrame]:
     """Build sequences in feature-row order without requiring labels or dataset splits."""
     if "window_id" not in features:
         raise ValueError("Inference features require window_id")
@@ -215,18 +226,19 @@ def build_inference_sequences(windows: pd.DataFrame, features: pd.DataFrame) -> 
         if window is None:
             continue
         try:
-            sequences.append(sequence_channels(window))
+            sequences.append(sequence_channels(window, channels=channels))
         except ValueError:
             continue
         indices.append(index)
     if not sequences:
-        return np.empty((0, WINDOW_SIZE, len(TEMPORAL_CHANNELS)), dtype=np.float32), features.iloc[0:0].copy()
+        width = len(TEMPORAL_CHANNELS if channels is None else channels)
+        return np.empty((0, WINDOW_SIZE, width), dtype=np.float32), features.iloc[0:0].copy()
     return np.stack(sequences).astype(np.float32), features.iloc[indices].reset_index(drop=True)
 
 
 def fit_normalization(sequences: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    if sequences.ndim != 3 or sequences.shape[1:] != (WINDOW_SIZE, len(TEMPORAL_CHANNELS)):
-        raise ValueError("Temporal sequences must have shape [N, 32, 6]")
+    if sequences.ndim != 3 or sequences.shape[1] != WINDOW_SIZE:
+        raise ValueError("Temporal sequences must have shape [N, 32, channels]")
     mean = sequences.mean(axis=(0, 1), dtype=np.float64).astype(np.float32)
     scale = sequences.std(axis=(0, 1), dtype=np.float64).astype(np.float32)
     scale[scale == 0] = 1.0
@@ -240,11 +252,14 @@ def normalize_sequences(sequences: np.ndarray, mean, scale) -> np.ndarray:
     return normalized.astype(np.float32)
 
 
-def save_temporal_dataset(arrays: dict[str, np.ndarray], output: Path, *, random_state: int = RANDOM_STATE) -> tuple[Path, Path]:
+def save_temporal_dataset(arrays: dict[str, np.ndarray], output: Path, *, random_state: int = RANDOM_STATE, channels: list[str] | None = None) -> tuple[Path, Path]:
     output = Path(output)
     train = arrays["split"] == "train"
     if not train.any():
         raise ValueError("Temporal dataset has no training rows")
+    channels = TEMPORAL_CHANNELS if channels is None else channels
+    if arrays["X"].shape[2] != len(channels):
+        raise ValueError("Temporal channel metadata does not match sequence width")
     mean, scale = fit_normalization(arrays["X"][train])
     stored = dict(arrays)
     stored["X"] = normalize_sequences(arrays["X"], mean, scale)
@@ -254,7 +269,7 @@ def save_temporal_dataset(arrays: dict[str, np.ndarray], output: Path, *, random
         "schema_version": "1.0",
         "window_size": WINDOW_SIZE,
         "tick_rate": TICK_RATE,
-        "channels": TEMPORAL_CHANNELS,
+        "channels": channels,
         "normalization": {"mean": mean.tolist(), "scale": scale.tolist(), "fit_split": "train"},
         "random_state": random_state,
         "counts": {name: int((stored["split"] == name).sum()) for name in ("train", "validation", "test")},
@@ -269,7 +284,8 @@ def load_temporal_dataset(path: str | Path) -> tuple[dict[str, np.ndarray], dict
     with np.load(path, allow_pickle=False) as data:
         arrays = {key: data[key] for key in data.files}
     metadata = json.loads(path.with_suffix(".json").read_text(encoding="utf-8"))
-    if arrays["X"].ndim != 3 or arrays["X"].shape[1:] != (WINDOW_SIZE, len(TEMPORAL_CHANNELS)):
+    channels = metadata.get("channels")
+    if not isinstance(channels, list) or arrays["X"].ndim != 3 or arrays["X"].shape[1:] != (WINDOW_SIZE, len(channels)):
         raise ValueError("Invalid temporal dataset dimensions")
     return arrays, metadata
 

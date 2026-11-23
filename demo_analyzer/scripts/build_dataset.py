@@ -23,9 +23,14 @@ OUTPUT_COLUMNS = {
     "events": EVENT_COLUMNS + ["player_name", "map_name", "patch_version", "demo_version", "weapon",
                                 "victim_id", "victim_source_player_id", "victim_name", "damage_health",
                                 "damage_armor", "victim_health", "victim_armor", "hitgroup", "headshot",
-                                "distance", "noscope", "penetrated", "thrusmoke", "attacker_blind", "attacker_in_air"],
+                                "distance", "noscope", "penetrated", "thrusmoke", "attacker_blind", "attacker_in_air",
+                                "x", "y", "z"],
     "ticks": TICK_COLUMNS + ["player_name", "team_name", "weapon", "active_weapon_name", "health",
-                             "armor_value", "is_alive", "is_airborne", "velocity_X", "velocity_Y", "velocity_Z"],
+                             "armor_value", "team_num", "duck_amount", "approximate_spotted_by",
+                             "is_alive", "is_airborne", "velocity_X", "velocity_Y", "velocity_Z"],
+    "windows": ["window_id", "source", "match_id", "player_id", "source_player_id", "identity_scope", "label",
+                "weapon", "shot_tick", "window_offset", "tick", "x", "y", "z", "yaw", "pitch",
+                "team_name", "team_num", "is_alive", "duck_amount", "approximate_spotted_by"],
 }
 
 

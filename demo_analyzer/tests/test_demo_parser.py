@@ -56,6 +56,16 @@ def test_get_player_ticks():
     assert ticks.isna().sum().sum() == 0
 
 
+def test_get_footsteps_normalizes_empty_parser_list(monkeypatch):
+    parser = create_parser()
+    monkeypatch.setattr(parser.parser, 'parse_event', lambda *args, **kwargs: [])
+    footsteps = parser.get_footsteps()
+    assert footsteps.empty
+    assert list(footsteps.columns) == [
+        'tick', 'user_steamid', 'user_name', 'user_X', 'user_Y', 'user_Z',
+    ]
+
+
 def test_get_rounds():
     parser = create_parser()
     rounds = parser.get_rounds()

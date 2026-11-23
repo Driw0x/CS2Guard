@@ -108,3 +108,7 @@ L'adaptateur peut actuellement normaliser les métadonnées, les événements, l
 L'adaptateur est intégré au constructeur canonique de Dataset et aux expériences M4/M5, comme enregistré dans la mémoire du projet Demo Analyzer. Les tests automatisés utilisent des fixtures JSON/Parquet contrôlées et couvrent les données de télémétrie non finies et les identités anonymes limitées à chaque match. L'audit M6 ne répète pas les expériences de formation sur l'ensemble complet du dataset historique.
 
 Le constructeur multi-source écrit des en-têtes stables pour les événements/tick au format CSV. Un résultat historique avec un en-tête différent ne peut pas être reprendu de manière sécurisée. Conservez tous les résultats de recherche avant de les reconstruire sans `--resume` ; le constructeur remplace ses fichiers CSV générés lors d'une reconstruction fraîche.
+
+## Télémétrie awareness M8
+
+M8 conserve aussi `team_num`, `is_alive`, `duck_amount` et `approximate_spotted_by` lorsqu'ils existent, puis normalise les événements `player_footstep`. Les listes de repérage contiennent les identifiants anonymisés des observateurs. Une information awareness absente reste explicitement indisponible au lieu de devenir zéro. Les labels CS2CD décrivent une triche générale ; ils n'identifient pas un wallhack confirmé indépendamment.

@@ -17,6 +17,7 @@ from cs2guard_demo.features import (
     find_potential_overshoots, mean_tracking_error, tracking_time_on_target_ratio,
 )
 from cs2guard_demo.supervised import LABEL_TO_TARGET, aggregate_player_scores, load_model_bundle
+from cs2guard_demo.temporal import TEMPORAL_CHANNELS
 from cs2guard_demo.visualization import plot_aim_trajectory
 
 WINDOW_SIZE = 32
@@ -177,7 +178,7 @@ def _plot_review_window(window, ticks, events, output_dir):
 
 
 def analyze_demo(demo_path: str | Path, model_path: str | Path, output_dir: str | Path,
-                 *, review_plots: bool = True) -> dict:
+                 *, review_plots: bool = True, visibility_check: str = "telemetry") -> dict:
     """Analyze all players, write JSON/Markdown and inspectable M2 aim plots."""
     demo_path, model_path, output_dir = Path(demo_path), Path(model_path), Path(output_dir)
     if not demo_path.is_file():
@@ -185,11 +186,18 @@ def analyze_demo(demo_path: str | Path, model_path: str | Path, output_dir: str 
     if demo_path.suffix.lower() != ".dem" or demo_path.stat().st_size == 0:
         raise ValueError("Input must be a non-empty .dem file")
     model, metadata = load_analysis_model(model_path)
+    if visibility_check not in {"telemetry", "hybrid"}:
+        raise ValueError("visibility_check must be telemetry or hybrid")
     adapter = DemoAdapter(demo_path)
     ticks, events = adapter.get_ticks(), adapter.get_events()
     roster, rounds = adapter.parser.get_players(), adapter.parser.get_rounds()
     builder = DatasetBuilder()
     windows = builder.build_canonical_temporal_windows(ticks, events, window_size=WINDOW_SIZE)
+    model_channels = metadata.get("channels", [])
+    uses_awareness = any(channel not in TEMPORAL_CHANNELS for channel in model_channels)
+    if uses_awareness and not windows.empty:
+        from cs2guard_demo.awareness import enrich_awareness_windows
+        windows = enrich_awareness_windows(windows, ticks, events, tick_rate=TICK_RATE)
     features = builder.build_aim_features(windows, tick_rate=TICK_RATE)
     temporal_sequences = None
     temporal_importance = None
@@ -225,7 +233,7 @@ def analyze_demo(demo_path: str | Path, model_path: str | Path, output_dir: str 
         if is_temporal:
             from cs2guard_demo.temporal import build_inference_sequences, normalize_sequences
             from cs2guard_demo.temporal_models import occlusion_importance, predict_probabilities
-            temporal_sequences, features = build_inference_sequences(windows, features)
+            temporal_sequences, features = build_inference_sequences(windows, features, channels=metadata["channels"])
             normalization = metadata["normalization"]
             temporal_sequences = normalize_sequences(temporal_sequences, normalization["mean"], normalization["scale"])
             scores = predict_probabilities(model, temporal_sequences, device="cpu")
@@ -251,6 +259,26 @@ def analyze_demo(demo_path: str | Path, model_path: str | Path, output_dir: str 
             events_by_player.setdefault(event["player_id"], []).append(event)
         for index, feature in enumerate(features.to_dict("records")):
             window = windows_by_id[feature["window_id"]]
+            awareness = None
+            geometry_visibility = None
+            awareness_score = None
+            if uses_awareness:
+                from cs2guard_demo.awareness import awareness_anomaly_score, awareness_features, raycast_visibility
+                awareness = awareness_features(window, tick_rate=TICK_RATE)
+                awareness_score = awareness_anomaly_score(awareness, metadata.get("awareness_reference"))
+                if visibility_check == "hybrid" and awareness.get("target_id"):
+                    actor = window.sort_values("window_offset").iloc[-1]
+                    target_rows = ticks[(ticks["player_id"] == awareness["target_id"]) & (ticks["tick"] == actor.tick)]
+                    try:
+                        if target_rows.empty:
+                            raise ValueError("Target position unavailable at shot tick")
+                        target = target_rows.iloc[0]
+                        geometry_visibility = {"available": True, "visible": raycast_visibility(
+                            adapter.get_metadata().get("map_name"),
+                            (actor.x, actor.y, actor.z), (target.x, target.y, target.z),
+                        )}
+                    except Exception as error:
+                        geometry_visibility = {"available": False, "reason": str(error)}
             shot_tick = int(feature["shot_tick"])
             linked_events = [e for e in events_by_player.get(feature["player_id"], [])
                              if 0 <= e["tick"] - shot_tick <= 2 and
@@ -266,6 +294,8 @@ def analyze_demo(demo_path: str | Path, model_path: str | Path, output_dir: str 
                 "round_number": _round_number(shot_tick, rounds),
                 "crosses_round_boundary": _crosses_round_boundary(start_tick, end_tick, rounds),
                 "weapon": feature.get("weapon"), "score": float(scores[index]),
+                "awareness_score": awareness_score, "awareness": awareness,
+                "visibility": {"source": "approximate_spotted_by", "raycast": geometry_visibility},
                 "features": {name: float(feature[name]) for name in FEATURE_COLUMNS},
                 "events": linked_events,
                 "model_contributions": None if attribution is None else {
@@ -306,6 +336,8 @@ def analyze_demo(demo_path: str | Path, model_path: str | Path, output_dir: str 
                            "angular_acceleration": {"value": float(np.mean([w["features"]["mean_angular_acceleration"] for w in player_windows])) if player_windows else None, "unit": "degrees/second^2"},
                            "tracking": {"value": None, "reason": "Available only for review sequences with an observed victim; see visualization.tracking"},
                            "reaction": {"value": None, "reason": "No observed visibility stimulus; reaction time cannot be inferred reliably"},
+                           "awareness": {"value": float(np.mean([w["awareness_score"] for w in player_windows if w["awareness_score"] is not None])) if any(w["awareness_score"] is not None for w in player_windows) else None,
+                                         "kind": "legitimate_reference_empirical_percentile"},
                        }})
         ordered = sorted(player_windows, key=lambda w: (-w["score"], w["shot_tick"], w["window_id"]))
         player["model_contributions"] = None
@@ -345,6 +377,8 @@ def analyze_demo(demo_path: str | Path, model_path: str | Path, output_dir: str 
                   "window_size": WINDOW_SIZE, "tick_rate": TICK_RATE,
                   "score_kind": "uncalibrated_supervised_class1_probability",
                   "player_aggregation": "Arithmetic mean of window scores, as evaluated in M5"},
+        "awareness": {"enabled": uses_awareness, "visibility_source": "approximate_spotted_by",
+                      "visibility_check": visibility_check, "raycast_affects_model": False},
         "summary": {"status": "insufficient_data" if not scored_count else ("complete" if scored_count == len(players) and not unscored_shot_count and not missing_round_count and not boundary_count else "partial"),
                     "player_count": len(players), "scored_player_count": scored_count,
                     "tick_count": len(ticks), "event_count": len(events), "window_count": len(scored_windows),
@@ -369,6 +403,13 @@ def analyze_demo(demo_path: str | Path, model_path: str | Path, output_dir: str 
             "Players without complete finite windows remain in the report with no score. No minimum observation count was validated in M5.",
         ],
     }
+    if uses_awareness:
+        report["limitations"].extend([
+            "Awareness features use approximate demo spotting telemetry; this is not exact geometric visibility.",
+            "Footsteps and shots are contextual evidence, not proof that a player heard or understood an enemy.",
+            "Static raycasts are diagnostic only and do not model smoke, doors or every dynamic occluder.",
+            "Current labels describe general cheating, not independently confirmed wallhack use.",
+        ])
     if any(w["round_number"] is None for w in scored_windows):
         report["limitations"].append(
             f"{missing_round_count} scored shots have no completed round association; round_number is null. "
@@ -405,10 +446,10 @@ def write_report(report: dict, output_dir: Path) -> None:
         score = f"{player['score']:.6f}" if player["score"] is not None else "N/A"
         lines.append(f"| {player['rank'] or ''} | {name} | {player['player_id']} | {score} | {player['window_count']} | {player['unscored_shot_count']} | {player['status']} |")
     lines.extend(["", "## Behavioral indicators", "", "Speed and acceleration are equal-weight means across scored shot windows. Tracking is available only in observed-victim plots; reaction is unavailable.", "",
-                  "| Player ID | Mean angular speed (degrees/s) | Mean angular acceleration (degrees/s²) |", "|---|---|---|"])
+                  "| Player ID | Mean angular speed (degrees/s) | Mean angular acceleration (degrees/s²) | Awareness percentile |", "|---|---|---|---|"])
     for player in report["players"]:
         behavior = player["behavioral_scores"]
-        lines.append(f"| {player['player_id']} | {behavior['angular_speed']['value']} | {behavior['angular_acceleration']['value']} |")
+        lines.append(f"| {player['player_id']} | {behavior['angular_speed']['value']} | {behavior['angular_acceleration']['value']} | {behavior['awareness']['value']} |")
     lines.extend(["", "## Player model contributions", "", "For RF/trees, root baseline plus signed feature contributions reconstructs the mean score. These are path-dependent, not causal effects or SHAP values."])
     for player in report["players"]:
         contribution = player["model_contributions"]
@@ -426,6 +467,9 @@ def write_report(report: dict, output_dir: Path) -> None:
                       f"Window: {window['window_id']}; ticks {window['start_tick']}–{window['end_tick']}; score {window['score']:.6f}",
                       "", window["explanation"], "", "| Measured feature | Value |", "|---|---|"])
         lines.extend(f"| {name} | {value} |" for name, value in window["features"].items())
+        if window.get("awareness") is not None:
+            lines.extend(["", f"Awareness percentile: {window['awareness_score']}", "", "| Awareness feature | Value |", "|---|---|"])
+            lines.extend(f"| {name} | {value} |" for name, value in window["awareness"].items())
         contribution = window["model_contributions"]
         if contribution is not None:
             lines.extend(["", f"Root probability baseline: {contribution['baseline']:.6f}", "",

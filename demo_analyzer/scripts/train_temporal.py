@@ -70,10 +70,10 @@ def _hit_at(players, k):
     return {"hits": hits, "matches": matches, "rate": hits / matches if matches else None}
 
 
-def _plot_explanation(sequence, importance, path):
+def _plot_explanation(sequence, importance, path, channels):
     figure, axes = plt.subplots(2, 1, figsize=(10, 6), sharex=True)
     axes[0].plot(sequence)
-    axes[0].legend(TEMPORAL_CHANNELS, fontsize=7, ncol=3)
+    axes[0].legend(channels, fontsize=7, ncol=3)
     axes[0].set_ylabel("Normalized value")
     axes[1].bar(np.arange(WINDOW_SIZE), importance)
     axes[1].set_ylabel("Score change")
@@ -99,6 +99,7 @@ def main() -> None:
     resolved_device = "cuda" if device is None and torch.cuda.is_available() else device or "cpu"
     args.output.mkdir(parents=True, exist_ok=True)
     arrays, dataset_metadata = load_temporal_dataset(args.dataset)
+    channels = dataset_metadata["channels"]
     candidates = {}
     validation = {}
     candidate_cost = {}
@@ -121,7 +122,7 @@ def main() -> None:
         }
         metadata = {
             "model_family": "temporal", "model_name": family, "version": "v1", "architecture": family,
-            "hidden_size": 32, "channels": TEMPORAL_CHANNELS, "window_size": WINDOW_SIZE, "tick_rate": TICK_RATE,
+            "hidden_size": 32, "channels": channels, "window_size": WINDOW_SIZE, "tick_rate": TICK_RATE,
             "normalization": dataset_metadata["normalization"], "label_mapping": LABEL_TO_TARGET,
             "decision_threshold": None, "validation": validation[family], "history": history,
             "training_environment": {
@@ -195,11 +196,11 @@ def main() -> None:
     test_ids = arrays["window_id"][selected]
     for rank, index in enumerate(top, 1):
         image = f"sequence_{rank:02d}.png"
-        _plot_explanation(arrays["X"][selected][index], importance["by_step"][rank - 1], args.output / image)
+        _plot_explanation(arrays["X"][selected][index], importance["by_step"][rank - 1], args.output / image, channels)
         explanations.append({
             "window_id": str(test_ids[index]), "score": float(test_probabilities[index]), "plot": image,
             "step_importance": importance["by_step"][rank - 1].tolist(),
-            "channel_importance": dict(zip(TEMPORAL_CHANNELS, map(float, importance["by_channel"][rank - 1]))),
+            "channel_importance": dict(zip(channels, map(float, importance["by_channel"][rank - 1]))),
         })
     comparison["explanations"] = explanations
     selected_metadata_path = args.output / f"{best}_v1.json"

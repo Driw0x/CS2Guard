@@ -104,7 +104,7 @@ def train_temporal_model(
     torch.manual_seed(random_state)
     np.random.seed(random_state)
     target = _device(device)
-    model = create_temporal_model(family).to(target)
+    model = create_temporal_model(family, channels=arrays["X"].shape[2]).to(target)
     train = arrays["split"] == "train"
     validation = arrays["split"] == "validation"
     if not train.any() or not validation.any():
@@ -163,7 +163,8 @@ def load_temporal_bundle(path: str | Path) -> tuple[nn.Module, dict]:
     metadata = json.loads(path.with_suffix(".json").read_text(encoding="utf-8"))
     if metadata.get("model_family") != "temporal":
         raise ValueError("Temporal metadata requires model_family=temporal")
-    if metadata.get("channels") != TEMPORAL_CHANNELS:
+    channels = metadata.get("channels")
+    if not isinstance(channels, list) or channels[:len(TEMPORAL_CHANNELS)] != TEMPORAL_CHANNELS or len(set(channels)) != len(channels):
         raise ValueError("Temporal metadata channel order is incompatible")
     if metadata.get("window_size") != WINDOW_SIZE:
         raise ValueError("Temporal metadata window_size must be 32")
@@ -179,9 +180,9 @@ def load_temporal_bundle(path: str | Path) -> tuple[nn.Module, dict]:
         raise ValueError("Temporal metadata requires normalization")
     mean = np.asarray(normalization.get("mean"), dtype=float)
     scale = np.asarray(normalization.get("scale"), dtype=float)
-    if mean.shape != (len(TEMPORAL_CHANNELS),) or scale.shape != mean.shape or not np.isfinite(mean).all() or not np.isfinite(scale).all() or (scale <= 0).any():
-        raise ValueError("Temporal normalization must contain six finite means and positive scales")
-    model = create_temporal_model(metadata["architecture"], hidden_size=int(metadata.get("hidden_size", 32)))
+    if mean.shape != (len(channels),) or scale.shape != mean.shape or not np.isfinite(mean).all() or not np.isfinite(scale).all() or (scale <= 0).any():
+        raise ValueError("Temporal normalization must match channels with finite means and positive scales")
+    model = create_temporal_model(metadata["architecture"], channels=len(channels), hidden_size=int(metadata.get("hidden_size", 32)))
     state = torch.load(path, map_location="cpu", weights_only=True)
     model.load_state_dict(state)
     return model.eval(), metadata

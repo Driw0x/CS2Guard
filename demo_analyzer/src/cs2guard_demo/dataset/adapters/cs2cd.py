@@ -83,7 +83,11 @@ class CS2CDAdapter:
         if missing_columns:
             raise ValueError(f'Missing CS2CD tick columns: {sorted(missing_columns)}')
 
-        optional_columns = ['team_name', 'active_weapon_name', 'health', 'armor_value', 'is_alive', 'is_airborne', 'velocity_X', 'velocity_Y', 'velocity_Z']
+        optional_columns = [
+            'team_name', 'team_num', 'active_weapon_name', 'health', 'armor_value',
+            'is_alive', 'is_airborne', 'duck_amount', 'approximate_spotted_by',
+            'velocity_X', 'velocity_Y', 'velocity_Z',
+        ]
         selected_columns = ['tick', 'steamid', 'X', 'Y', 'Z', 'yaw', 'pitch']
 
         for column in optional_columns:
@@ -92,7 +96,8 @@ class CS2CDAdapter:
 
         ticks = pd.read_parquet(self.parquet_path, columns=selected_columns)
         ticks = ticks[selected_columns].copy()
-        ticks = ticks.replace([float('inf'), float('-inf')], float('nan'))
+        numeric = ticks.select_dtypes(include='number').columns
+        ticks[numeric] = ticks[numeric].replace([float('inf'), float('-inf')], float('nan'))
         ticks = ticks.dropna(subset=['tick', 'steamid', 'X', 'Y', 'Z', 'yaw', 'pitch'])
         ticks['source_player_id'] = ticks['steamid'].astype(str)
         ticks['player_id'] = ticks['source_player_id'].map(self._canonical_player_id)
@@ -113,6 +118,7 @@ class CS2CDAdapter:
         rows.extend(self._normalize_shots())
         rows.extend(self._normalize_hits())
         rows.extend(self._normalize_kills())
+        rows.extend(self._normalize_footsteps())
 
         if not rows:
             return pd.DataFrame(columns=['source', 'match_id', 'player_id', 'source_player_id', 'identity_scope', 'label', 'tick', 'event_type'])
@@ -139,6 +145,18 @@ class CS2CDAdapter:
             row['weapon'] = event.get('weapon')
             rows.append(row)
 
+        return rows
+
+    def _normalize_footsteps(self) -> list[dict]:
+        rows = []
+        for event in self.events.get('player_footstep', []):
+            source_player_id = event.get('user_steamid')
+            tick = event.get('tick')
+            if not source_player_id or tick is None:
+                continue
+            row = self._base_event('footstep', tick, source_player_id)
+            row.update({'x': event.get('user_X'), 'y': event.get('user_Y'), 'z': event.get('user_Z')})
+            rows.append(row)
         return rows
 
     def _normalize_hits(self) -> list[dict]:

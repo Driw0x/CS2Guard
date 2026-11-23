@@ -24,15 +24,15 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-Pour analyser une démo, fournissez un fichier `.dem` et un modèle M5 `.joblib` fiable avec ses métadonnées adjacentes `.json`. Adaptez les chemins d'entrée à vos fichiers :
+Pour analyser une démo avec le modèle fusionné M8 validé, fournissez un fichier `.dem` et adaptez son chemin :
 
 ```powershell
-.\.venv\Scripts\cs2guard.exe analyze '.\demo_analyzer\data\raw\train_sources\demo\test.dem' --model '.\demo_analyzer\models\supervised\random_forest_v1.joblib' --output '.\demo_analyzer\data\processed\manual_analysis'
+.\.venv\Scripts\cs2guard.exe analyze '.\demo_analyzer\data\raw\train_sources\demo\test.dem' --model '.\demo_analyzer\models\awareness\transformer_v1.pt' --visibility-check telemetry --output '.\demo_analyzer\data\processed\manual_analysis'
 ```
 
 Ouvrez `demo_analyzer/data/processed/manual_analysis/report.md` pour les classements et les liens PNG ; `report.json` contient toutes les fenêtres évaluées. Sans `--output`, les rapports sont envoyés vers `<demo stem>_analysis/` dans le répertoire de travail.
 
-Une copie fraîche inclut les métadonnées du modèle, mais pas le modèle entraîné ni les démos : les fichiers `.joblib` et `.dem` sont ignorés par Git. L'installation et les tests n'ont pas besoin de ces fichiers. L'inférence nécessite les deux, mais n’entraîne jamais de modèle ; consultez [les prérequis du modèle](docs/demo_analyzer_memory.fr.md#reproducible-validation) pour la procédure séparée d'entraînement et la nécessité d'un ensemble de données.
+Une copie fraîche inclut le bundle M8 validé et ses métadonnées, mais pas les démos : les fichiers `.dem` sont ignorés par Git. L'inférence n'entraîne jamais de modèle ; consultez [les prérequis du modèle](docs/demo_analyzer_memory.fr.md#reproducible-validation) pour la procédure séparée de reproductibilité et la nécessité d'un ensemble de données.
 
 <a id="contents"></a>
 ## Contenus
@@ -331,22 +331,40 @@ Ces résultats sont internes et utilisent les matchs de test M5 déjà évalués
 
 Étendre la détection comportementale au-delà de l'alignement de la cible pour investiguer la conscience des ennemis.
 
-* [ ] Déterminer la visibilité des ennemis à chaque tick pertinent
-* [ ] Calculer l'alignement de la cible avec les ennemis
-* [ ] Détecter le suivi de la cible d'ennemis non visibles
-* [ ] Analyser le comportement avant l'alignement
-* [ ] Analyser le timing avant le tir
-* [ ] Compter les ennemis récemment visibles
-* [ ] Tenir compte des informations des équipes lorsqu'elles sont disponibles
-* [ ] Tenir compte des informations sonores lorsqu'elles sont disponibles
-* [ ] Construire des caractéristiques liées à la conscience
-* [ ] Définir un score d'anomalie de conscience
-* [ ] Évaluer les fausses positives sur des joueurs légitimes
-* [ ] Intégrer les signaux de conscience dans le score global de suspicion
+* [x] Déterminer la visibilité des ennemis à chaque tick pertinent
+* [x] Calculer l'alignement de la cible avec les ennemis
+* [x] Détecter le suivi de la cible d'ennemis non visibles
+* [x] Analyser le comportement avant l'alignement
+* [x] Analyser le timing avant le tir
+* [x] Compter les ennemis récemment visibles
+* [x] Tenir compte des informations des équipes lorsqu'elles sont disponibles
+* [x] Tenir compte des informations sonores lorsqu'elles sont disponibles
+* [x] Construire des caractéristiques liées à la conscience
+* [x] Définir un score d'anomalie de conscience
+* [x] Évaluer les faux positifs sur des joueurs légitimes
+* [x] Intégrer les signaux de conscience dans le score global de suspicion
 
 Interpréter la conscience dans un contexte : les sons, les équipes, les angles communs et le sens du jeu peuvent expliquer une apparente anticipation.
 
-**Résultat du milestone** : CS2Guard combine les signaux liés à l'alignement de la cible et à la conscience des ennemis lors de l'évaluation du comportement suspect.
+### Implémentation et test manuel de M8
+
+Le support technique et le gate de non-régression gelé sont terminés. La télémétrie de repérage de la démo reste la source principale ; les raycasts Awpy sont seulement diagnostiques. Le modèle fusionné validé est conservé dans `demo_analyzer/models/awareness/transformer_v1.pt`.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -e ".[dev,maps]"
+.\.venv\Scripts\python.exe -m pytest -q --basetemp=.pytest_tmp
+.\.venv\Scripts\awpy.exe get
+.\.venv\Scripts\python.exe demo_analyzer/scripts/build_awareness_dataset.py --workers 4
+.\.venv\Scripts\python.exe demo_analyzer/scripts/train_awareness.py --device auto
+.\.venv\Scripts\python.exe demo_analyzer/scripts/evaluate_awareness.py --bootstrap-draws 1000
+cs2guard analyze match.dem --model demo_analyzer/models/awareness/transformer_v1.pt --visibility-check telemetry
+```
+
+Utiliser `--visibility-check hybrid` après `awpy get` pour ajouter un diagnostic raycast statique. L'analyse ne télécharge rien. Vérifier `report.md` et `report.json` ; les valeurs awareness sont des indices contextuels, pas une preuve de wallhack.
+
+Sur le split de test gelé de 91 172 fenêtres, M8 atteint une ROC-AUC joueur-match de 0,9366 et une PR-AUC de 0,8979, contre 0,8282 et 0,7499 pour M7 gelé. Les différences bootstrap appariées par match sont +0,1083 en ROC-AUC (IC 95 % 0,0829–0,1371) et +0,1480 en PR-AUC (0,1021–0,1978). Au rappel de validation de M7, le FPR test baisse de 13,93 % à 1,24 %. Les trois contrôles du gate réussissent. Les labels identifient toujours une triche générale, pas un wallhack confirmé indépendamment.
+
+**Résultat du milestone** : CS2Guard combine maintenant les signaux d'aim et d'awareness dans le modèle M8 validé.
 
 ---
 

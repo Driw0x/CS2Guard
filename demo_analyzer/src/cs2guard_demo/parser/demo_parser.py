@@ -1,4 +1,5 @@
 from pathlib import Path
+import pandas as pd
 from demoparser2 import DemoParser as Demoparser2
 from ..models.player import Player
 from ..models.round import Round
@@ -60,14 +61,37 @@ class DemoParser:
         return kills[columns].dropna(subset=['user_steamid']).reset_index(drop=True)
 
     def get_player_ticks_df(self):
-        ticks = self.parser.parse_ticks(['X', 'Y', 'Z', 'yaw', 'pitch', 'team_name'])
-        columns = ['tick', 'steamid', 'name', 'team_name', 'X', 'Y', 'Z', 'yaw', 'pitch']
+        properties = [
+            'X', 'Y', 'Z', 'yaw', 'pitch', 'team_name', 'team_num', 'is_alive',
+            'duck_amount', 'active_weapon_name', 'approximate_spotted_by',
+        ]
+        ticks = self.parser.parse_ticks(properties)
+        columns = ['tick', 'steamid', 'name', *properties]
 
         if ticks.empty:
             return ticks.reindex(columns=columns)
 
         ticks = ticks[ticks['tick'] >= self.match_start_tick]
-        return ticks[columns].dropna().reset_index(drop=True)
+        available = [column for column in columns if column in ticks]
+        return ticks[available].dropna(subset=['tick', 'steamid', 'name', 'X', 'Y', 'Z', 'yaw', 'pitch']).reset_index(drop=True)
+
+    def get_footsteps(self):
+        columns = ['tick', 'user_steamid', 'user_name', 'user_X', 'user_Y', 'user_Z']
+        try:
+            footsteps = self.parser.parse_event('player_footstep', player=['X', 'Y', 'Z'])
+        except TypeError:
+            try:
+                footsteps = self.parser.parse_event('player_footstep')
+            except (KeyError, ValueError):
+                return pd.DataFrame(columns=columns)
+        except (KeyError, ValueError):
+            return pd.DataFrame(columns=columns)
+        if not isinstance(footsteps, pd.DataFrame):
+            footsteps = pd.DataFrame(footsteps or [])
+        if footsteps.empty:
+            return footsteps.reindex(columns=columns)
+        footsteps = footsteps[footsteps['tick'] >= self.match_start_tick]
+        return footsteps.reindex(columns=columns).dropna(subset=['tick', 'user_steamid']).reset_index(drop=True)
 
     def get_player_ticks(self) -> list[Tick]:
         ticks = self.get_player_ticks_df()

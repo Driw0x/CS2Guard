@@ -24,15 +24,15 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-要分析一个演示文件，请提供一个 `.dem` 文件和一个可信的 M5 `.joblib` 模型及其相邻的 `.json` 元数据。请根据你的文件路径调整输入路径：
+要使用验证后的 M8 融合模型分析 Demo，请提供 `.dem` 文件并调整其路径：
 
 ```powershell
-.\.venv\Scripts\cs2guard.exe analyze '.\demo_analyzer\data\raw\train_sources\demo\test.dem' --model '.\demo_analyzer\models\supervised\random_forest_v1.joblib' --output '.\demo_analyzer\data\processed\manual_analysis'
+.\.venv\Scripts\cs2guard.exe analyze '.\demo_analyzer\data\raw\train_sources\demo\test.dem' --model '.\demo_analyzer\models\awareness\transformer_v1.pt' --visibility-check telemetry --output '.\demo_analyzer\data\processed\manual_analysis'
 ```
 
 打开 `demo_analyzer/data/processed/manual_analysis/report.md` 以查看排名和 PNG 链接；`report.json` 包含所有评分窗口。若没有 `--output`，报告将保存到工作目录中的 `<demo stem>_analysis/`。
 
-一个全新的克隆版本包含模型元数据，但不包含训练好的模型或演示文件：`.joblib` 和 `.dem` 文件被 Git 忽略。安装和测试无需这些文件。推理需要两者，且不会训练模型；有关单独的训练流程和数据集要求，请参阅 [模型前提条件](docs/demo_analyzer_memory.zh-CN.md#reproducible-validation)。
+全新克隆包含验证后的 M8 bundle 及元数据，但不包含 Demo；`.dem` 文件被 Git 忽略。推理不会训练模型；有关单独的复现流程和数据集要求，请参阅 [模型前提条件](docs/demo_analyzer_memory.zh-CN.md#reproducible-validation)。
 
 <a id="contents"></a>
 ## 内容
@@ -331,22 +331,40 @@ python demo_analyzer/scripts/train_temporal.py --device cuda --models transforme
 
 超越瞄准行为，扩展对可疑敌方意识的检测分析。
 
-* [ ] 确定每个相关帧中敌方的可见性
-* [ ] 计算十字准星与敌方的对齐情况
-* [ ] 检测对不可见敌方的十字准星跟踪行为
-* [ ] 分析瞄准前的行为
-* [ ] 分析开火前的时机
-* [ ] 考虑最近可见的敌方单位
-* [ ] 在可能的情况下考虑队友信息
-* [ ] 在可能的情况下考虑声音相关的信息
-* [ ] 构建与意识相关的特征
-* [ ] 定义一个意识异常评分
-* [ ] 评估对合法玩家的误报情况
-* [ ] 将意识信号融入全局可疑评分
+* [x] 确定每个相关帧中敌方的可见性
+* [x] 计算十字准星与敌方的对齐情况
+* [x] 检测对不可见敌方的十字准星跟踪行为
+* [x] 分析瞄准前的行为
+* [x] 分析开火前的时机
+* [x] 考虑最近可见的敌方单位
+* [x] 在可能的情况下考虑队友信息
+* [x] 在可能的情况下考虑声音相关的信息
+* [x] 构建与意识相关的特征
+* [x] 定义一个意识异常评分
+* [x] 评估对合法玩家的误报情况
+* [x] 将意识信号融入全局可疑评分
 
 在情境中解读意识：声音、队友、常见视角和游戏直觉可以解释看似预判的行为。
 
-**里程碑成果：** CS2Guard在评估可疑行为时，结合了瞄准相关和敌方意识信号。
+### M8 实现与手动测试
+
+工程支持和冻结的非回归门槛均已完成。Demo 的发现遥测是主要来源；可选 Awpy 射线检测只用于诊断。验证后的融合模型保存在 `demo_analyzer/models/awareness/transformer_v1.pt`。
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -e ".[dev,maps]"
+.\.venv\Scripts\python.exe -m pytest -q --basetemp=.pytest_tmp
+.\.venv\Scripts\awpy.exe get
+.\.venv\Scripts\python.exe demo_analyzer/scripts/build_awareness_dataset.py --workers 4
+.\.venv\Scripts\python.exe demo_analyzer/scripts/train_awareness.py --device auto
+.\.venv\Scripts\python.exe demo_analyzer/scripts/evaluate_awareness.py --bootstrap-draws 1000
+cs2guard analyze match.dem --model demo_analyzer/models/awareness/transformer_v1.pt --visibility-check telemetry
+```
+
+执行 `awpy get` 后，可用 `--visibility-check hybrid` 增加静态地图射线诊断。分析过程不会下载地图数据。检查 `report.md` 和 `report.json`；awareness 值是上下文审查信号，不是 wallhack 证据。
+
+在冻结的 91,172 窗口测试集上，M8 的玩家-比赛 ROC-AUC 为 0.9366，PR-AUC 为 0.8979；冻结 M7 分别为 0.8282 和 0.7499。按比赛配对 bootstrap 的差值为 ROC-AUC +0.1083（95% CI 0.0829–0.1371）和 PR-AUC +0.1480（0.1021–0.1978）。在与 M7 验证召回率相同的条件下，测试 FPR 从 13.93% 降至 1.24%。三个门槛检查全部通过。标签仍表示一般作弊，而不是独立确认的 wallhack。
+
+**里程碑结果：** CS2Guard 现在通过验证后的 M8 模型组合瞄准和敌方 awareness 信号。
 
 ---
 

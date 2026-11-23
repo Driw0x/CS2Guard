@@ -108,3 +108,7 @@ The M6 audit does not repeat the historical full-dataset training experiments.
 
 The multi-source builder writes stable event/tick CSV headers. A historical output with a different header cannot be resumed safely.
 Preserve any research outputs before rebuilding without `--resume`; the builder replaces its generated CSV files during a fresh build.
+
+## M8 awareness telemetry
+
+M8 additionally retains `team_num`, `is_alive`, `duck_amount` and `approximate_spotted_by` when present, and normalizes `player_footstep` events. Spotting lists contain anonymized source player identifiers and are decoded per observer. Missing awareness data remains explicitly unavailable rather than becoming zero. CS2CD cheat labels are general player labels; they do not identify independently confirmed wallhack use.

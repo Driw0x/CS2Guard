@@ -26,6 +26,9 @@ cs2guard = "cs2guard_demo.cli:main"
 dev = [
     "pytest",
 ]
+maps = [
+    "awpy>=3.3,<4",
+]
 
 [tool.setuptools]
 package-dir = {"" = "demo_analyzer/src"}
