@@ -32,7 +32,7 @@ To analyze a demo with the validated fused M8 model, provide a `.dem` file and a
 
 Open `demo_analyzer/data/processed/manual_analysis/report.md` for rankings and PNG links; `report.json` contains all scored windows. Without `--output`, reports go to `<demo stem>_analysis/` in the working directory.
 
-A fresh clone includes the validated M8 bundle and metadata, but no demos: `.dem` files are ignored by Git. Inference never trains a model; see [model prerequisites](docs/demo_analyzer_memory.md#reproducible-validation) for the separate reproducibility procedure and dataset requirement.
+A fresh clone includes the validated M8 bundle and metadata, but no demos: `.dem` files are ignored by Git. Inference never trains a model; see [model prerequisites](docs/demo_analyzer_memory.md#m8-reproducibility) for the separate reproducibility procedure and dataset requirement.
 
 ## Contents
 
@@ -310,6 +310,7 @@ These are internal results on the previously used M5 test matches, not independe
 
 ---
 
+<a id="m8--awareness-analysis"></a>
 ## M8 - Awareness Analysis
 
 Extend behavioral detection beyond aim to investigate suspicious enemy awareness.
@@ -338,8 +339,8 @@ Engineering support and the frozen non-regression gate are complete. Demo spotti
 .\.venv\Scripts\python.exe -m pytest -q --basetemp=.pytest_tmp
 .\.venv\Scripts\awpy.exe get
 .\.venv\Scripts\python.exe demo_analyzer/scripts/build_awareness_dataset.py --workers 4
-.\.venv\Scripts\python.exe demo_analyzer/scripts/train_awareness.py --device auto
-.\.venv\Scripts\python.exe demo_analyzer/scripts/evaluate_awareness.py --bootstrap-draws 1000
+.\.venv\Scripts\python.exe demo_analyzer/scripts/train_awareness.py --device auto --output demo_analyzer/data/processed/m8_candidate/transformer.pt
+.\.venv\Scripts\python.exe demo_analyzer/scripts/evaluate_awareness.py --bootstrap-draws 1000 --m8-model demo_analyzer/data/processed/m8_candidate/transformer.pt --output demo_analyzer/data/processed/m8_candidate/validation.json
 cs2guard analyze match.dem --model demo_analyzer/models/awareness/transformer_v1.pt --visibility-check telemetry
 ```
 
@@ -513,6 +514,7 @@ Server Stream ───┘
 
 * scikit-learn
 * joblib (model persistence)
+* PyTorch and temporal models (M7)
 
 Gradient boosting uses scikit-learn's `HistGradientBoostingClassifier`.
 
@@ -523,7 +525,6 @@ Gradient boosting uses scikit-learn's `HistGradientBoostingClassifier`.
 
 ## Planned / Under Investigation
 
-* PyTorch and temporal models (M7)
 * Live telemetry ingestion and streaming inference (M9–M10)
 * XGBoost / LightGBM and Jupyter remain candidates from the original stack; they are not integrated dependencies.
 
@@ -552,7 +553,7 @@ Behavioral Scores
 Global Suspicion Score
 ```
 
-Additional behavioral scores and their combination remain future research.
+M8 already combines aim and awareness in offline demo analysis. Live telemetry ingestion and streaming inference are planned for M9–M10.
 
 ---
 

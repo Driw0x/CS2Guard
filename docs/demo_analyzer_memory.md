@@ -2181,6 +2181,13 @@ The recorded WSL2 Ubuntu 24.04 / Python 3.12.3 / PyTorch 2.9.1 / ROCm 7.2 run on
 
 # M8 - Awareness analysis engineering implementation
 
+<a id="m8-reproducibility"></a>
+## Run or reproduce M8
+
+Inference uses a local `.dem` file and the versioned M8 `.pt` and adjacent `.json`. To train and evaluate a candidate, follow the [M8 commands in the README](../README.md#m8--awareness-analysis) with the raw CS2CD JSON/Parquet pairs. Training writes the candidate to `demo_analyzer/data/processed/m8_candidate/`. Evaluation uses the versioned M8 bundle by default. Pass `--m8-model` to evaluate a candidate.
+
+The reports show spotting coverage among ticks with a target. Visibility-derived indicators and the awareness percentile are unavailable if that coverage is incomplete. The published v1 model still uses its original inputs. In the dataset used for the published metrics, sound age varies, but the sound-distance channel is constant at its fallback of 4096.
+
 M8 now has an executable engineering path. Demo and CS2CD adapters retain team, alive-state, posture and `approximate_spotted_by` tick telemetry, and normalize `player_footstep` beside shots, hits and kills. Each shot window selects its linked victim when available, otherwise the living enemy closest to the crosshair at the shot tick. The awareness sequence records target availability, angular distance, direct spotting, hidden alignment, recent direct and teammate spotting, and recent enemy sound distance and age.
 
 `build_awareness_dataset.py` processes raw CS2CD JSON/Parquet pairs without overwriting M3 outputs. It writes enriched windows, aggregate awareness features and a 15-channel fused temporal NPZ. `train_awareness.py` trains a Transformer with the six frozen M7 aim channels plus nine awareness channels. `evaluate_awareness.py` compares M8 and frozen M7 on aligned validation and test rows. The gate allows at most 0.01 point loss in ROC-AUC or PR-AUC, requires paired-bootstrap lower bounds above -0.02, and allows at most two percentage points of FPR increase at matched validation recall.

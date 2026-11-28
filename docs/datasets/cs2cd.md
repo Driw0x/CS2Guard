@@ -111,4 +111,4 @@ Preserve any research outputs before rebuilding without `--resume`; the builder 
 
 ## M8 awareness telemetry
 
-M8 additionally retains `team_num`, `is_alive`, `duck_amount` and `approximate_spotted_by` when present, and normalizes `player_footstep` events. Spotting lists contain anonymized source player identifiers and are decoded per observer. Missing awareness data remains explicitly unavailable rather than becoming zero. CS2CD cheat labels are general player labels; they do not identify independently confirmed wallhack use.
+M8 additionally retains `team_num`, `is_alive`, `duck_amount` and `approximate_spotted_by` when present, and normalizes `player_footstep` events. Spotting lists contain anonymized source player identifiers and are decoded per observer. Reports identify missing spotting data and show visibility coverage. The M8 v1 bundle retains its original input encoding. CS2CD cheat labels are general player labels; they do not identify independently confirmed wallhack use.

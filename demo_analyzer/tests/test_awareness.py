@@ -54,6 +54,7 @@ def test_awareness_sequence_covers_visibility_team_sound_and_preaim():
     summary = awareness_features(enriched)
     assert summary["target_id"] == "demo:target"
     assert summary["target_coverage"] == 1.0
+    assert summary["visibility_coverage"] == 1.0
     assert summary["hidden_tick_ratio"] == pytest.approx(20 / 32)
     assert summary["hidden_aligned_tick_ratio"] == 1.0
     assert summary["preaim_seconds"] > 0
@@ -76,7 +77,33 @@ def test_awareness_missing_target_stays_explicit_and_finite():
     assert summary["target_id"] is None
     assert summary["target_coverage"] == 0.0
     assert summary["mean_enemy_angular_distance"] == 180.0
-    assert summary["shot_before_visibility"] == 0.0
+    assert summary["visibility_coverage"] == 0.0
+    assert summary["shot_before_visibility"] is None
+    assert awareness_anomaly_score(summary, {"preaim_seconds": [0.0, 1.0]}) is None
+
+
+@pytest.mark.parametrize("missing_ticks", [1, 32])
+def test_missing_spotting_is_unknown_in_reports_but_keeps_v1_inputs(missing_ticks):
+    windows, ticks, events = _frames()
+    target = ticks.player_id.eq("demo:target")
+    ticks.loc[target, "approximate_spotted_by"] = pd.Series(
+        [[] for _ in range(32)], index=ticks.index[target],
+    )
+    unspotted = enrich_awareness_windows(windows, ticks, events)
+    ticks.loc[ticks.index[target][:missing_ticks], "approximate_spotted_by"] = None
+    unknown = enrich_awareness_windows(windows, ticks, events)
+
+    assert awareness_features(unspotted)["shot_before_visibility"] == 1.0
+    summary = awareness_features(unknown)
+    assert summary["visibility_coverage"] == (32 - missing_ticks) / 32
+    assert summary["hidden_aligned_tick_ratio"] is None
+    assert summary["shot_before_visibility"] is None
+    assert awareness_anomaly_score(summary, {"hidden_aligned_tick_ratio": [0.0, 1.0]}) is None
+    channels = TEMPORAL_CHANNELS + AWARENESS_CHANNELS
+    np.testing.assert_array_equal(
+        sequence_channels(unknown, channels=channels),
+        sequence_channels(unspotted, channels=channels),
+    )
 
 
 def test_awareness_rejects_missing_visibility_telemetry():

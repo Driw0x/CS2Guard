@@ -32,7 +32,7 @@ python -m venv .venv
 
 打开 `demo_analyzer/data/processed/manual_analysis/report.md` 以查看排名和 PNG 链接；`report.json` 包含所有评分窗口。若没有 `--output`，报告将保存到工作目录中的 `<demo stem>_analysis/`。
 
-全新克隆包含验证后的 M8 bundle 及元数据，但不包含 Demo；`.dem` 文件被 Git 忽略。推理不会训练模型；有关单独的复现流程和数据集要求，请参阅 [模型前提条件](docs/demo_analyzer_memory.zh-CN.md#reproducible-validation)。
+全新克隆包含验证后的 M8 bundle 及元数据，但不包含 Demo；`.dem` 文件被 Git 忽略。推理不会训练模型；有关单独的复现流程和数据集要求，请参阅 [模型前提条件](docs/demo_analyzer_memory.zh-CN.md#m8-reproducibility)。
 
 <a id="contents"></a>
 ## 内容
@@ -355,8 +355,8 @@ python demo_analyzer/scripts/train_temporal.py --device cuda --models transforme
 .\.venv\Scripts\python.exe -m pytest -q --basetemp=.pytest_tmp
 .\.venv\Scripts\awpy.exe get
 .\.venv\Scripts\python.exe demo_analyzer/scripts/build_awareness_dataset.py --workers 4
-.\.venv\Scripts\python.exe demo_analyzer/scripts/train_awareness.py --device auto
-.\.venv\Scripts\python.exe demo_analyzer/scripts/evaluate_awareness.py --bootstrap-draws 1000
+.\.venv\Scripts\python.exe demo_analyzer/scripts/train_awareness.py --device auto --output demo_analyzer/data/processed/m8_candidate/transformer.pt
+.\.venv\Scripts\python.exe demo_analyzer/scripts/evaluate_awareness.py --bootstrap-draws 1000 --m8-model demo_analyzer/data/processed/m8_candidate/transformer.pt --output demo_analyzer/data/processed/m8_candidate/validation.json
 cs2guard analyze match.dem --model demo_analyzer/models/awareness/transformer_v1.pt --visibility-check telemetry
 ```
 
@@ -535,6 +535,7 @@ Server Stream ───┘
 
 * scikit-learn
 * joblib（模型持久化）
+* PyTorch和时序模型（M7）
 
 梯度提升使用scikit-learn的`HistGradientBoostingClassifier`。
 
@@ -547,7 +548,6 @@ Server Stream ───┘
 <a id="planned--under-investigation"></a>
 ## 规划中 / 正在调查
 
-* PyTorch和时序模型（M7）
 * 实时遥测数据接入与流式推理（M9–M10）
 * XGBoost / LightGBM和Jupyter仍属于原始技术栈的候选方案；它们并非集成依赖项。
 
@@ -577,7 +577,7 @@ Behavioral Scores
 Global Suspicion Score
 ```
 
-额外行为得分及其组合仍属于未来研究内容。
+M8 已在离线 Demo 分析中融合瞄准和 awareness 信号。实时遥测接入和流式推理计划在 M9–M10 实现。
 
 ---
 

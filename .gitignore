@@ -7,6 +7,7 @@
 *.joblib
 demo_analyzer/data/processed/temporal_dataset.npz
 demo_analyzer/data/processed/awareness_dataset.npz
+demo_analyzer/data/processed/m8_candidate/
 demo_analyzer/data/processed/m7_temporal/
 demo_analyzer/data/processed/m7_temporal_rocm/
 !demo_analyzer/models/temporal/*.json

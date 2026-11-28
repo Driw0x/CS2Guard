@@ -111,4 +111,4 @@ Le constructeur multi-source écrit des en-têtes stables pour les événements/
 
 ## Télémétrie awareness M8
 
-M8 conserve aussi `team_num`, `is_alive`, `duck_amount` et `approximate_spotted_by` lorsqu'ils existent, puis normalise les événements `player_footstep`. Les listes de repérage contiennent les identifiants anonymisés des observateurs. Une information awareness absente reste explicitement indisponible au lieu de devenir zéro. Les labels CS2CD décrivent une triche générale ; ils n'identifient pas un wallhack confirmé indépendamment.
+M8 conserve aussi `team_num`, `is_alive`, `duck_amount` et `approximate_spotted_by` lorsqu'ils existent, puis normalise les événements `player_footstep`. Les listes de repérage contiennent les identifiants anonymisés des observateurs. Les rapports signalent les données de repérage manquantes et la couverture de visibilité. Les entrées du bundle M8 v1 conservent leur encodage historique. Les labels CS2CD décrivent une triche générale ; ils n'identifient pas un wallhack confirmé indépendamment.

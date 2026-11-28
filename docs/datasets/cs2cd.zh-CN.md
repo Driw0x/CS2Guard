@@ -111,4 +111,4 @@ CS2CD 适配器已实现，并通过自动化测试覆盖。
 
 ## M8 awareness 遥测
 
-M8 还会在字段存在时保留 `team_num`、`is_alive`、`duck_amount` 和 `approximate_spotted_by`，并规范化 `player_footstep` 事件。发现列表包含匿名观察者标识。缺失的 awareness 信息保持明确不可用，不会被替换为零。CS2CD 作弊标签是一般玩家标签，并不表示独立确认的 wallhack。
+M8 还会在字段存在时保留 `team_num`、`is_alive`、`duck_amount` 和 `approximate_spotted_by`，并规范化 `player_footstep` 事件。发现列表包含匿名观察者标识。报告会标明缺失的标记遥测并显示可见性覆盖率。M8 v1 模型保留原有的输入编码。CS2CD 作弊标签是一般玩家标签，并不表示独立确认的 wallhack。

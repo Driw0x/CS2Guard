@@ -468,8 +468,9 @@ def write_report(report: dict, output_dir: Path) -> None:
                       "", window["explanation"], "", "| Measured feature | Value |", "|---|---|"])
         lines.extend(f"| {name} | {value} |" for name, value in window["features"].items())
         if window.get("awareness") is not None:
-            lines.extend(["", f"Awareness percentile: {window['awareness_score']}", "", "| Awareness feature | Value |", "|---|---|"])
-            lines.extend(f"| {name} | {value} |" for name, value in window["awareness"].items())
+            percentile = window["awareness_score"]
+            lines.extend(["", f"Awareness percentile: {percentile if percentile is not None else 'Unavailable'}", "", "| Awareness feature | Value |", "|---|---|"])
+            lines.extend(f"| {name} | {value if value is not None else 'Unavailable'} |" for name, value in window["awareness"].items())
         contribution = window["model_contributions"]
         if contribution is not None:
             lines.extend(["", f"Root probability baseline: {contribution['baseline']:.6f}", "",

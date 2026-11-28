@@ -2142,6 +2142,13 @@ L'exécution WSL2 Ubuntu 24.04 / Python 3.12.3 / PyTorch 2.9.1 / ROCm 7.2 sur un
 <a id="future-milestones"></a>
 # M8 - Implémentation technique de l'analyse d'awareness
 
+<a id="m8-reproducibility"></a>
+## Exécuter ou reproduire M8
+
+L’inférence utilise une démo locale `.dem` et le bundle M8 versionné, composé du fichier `.pt` et de son `.json` adjacent. Pour entraîner et évaluer un candidat, suivez les [commandes M8 du README](../README.fr.md#m8--awareness-analysis) avec les paires JSON/Parquet brutes de CS2CD. L’entraînement écrit le candidat dans `demo_analyzer/data/processed/m8_candidate/`. L’évaluation utilise le bundle M8 versionné par défaut. Passez `--m8-model` pour évaluer un candidat.
+
+Les rapports indiquent la couverture du repérage parmi les ticks où une cible existe. Si cette couverture est incomplète, les indicateurs de visibilité et le percentile awareness sont indisponibles. Le modèle v1 publié conserve ses entrées d’origine. Dans le dataset des métriques publiées, l’âge du dernier son varie et la distance sonore reste à sa valeur de repli de 4096.
+
 M8 dispose maintenant d'un chemin technique exécutable. Les adaptateurs Demo et CS2CD conservent l'équipe, l'état vivant, la posture et la télémétrie `approximate_spotted_by`, puis normalisent `player_footstep` avec les tirs, impacts et éliminations. Chaque fenêtre de tir choisit la victime liée lorsqu'elle existe, sinon l'ennemi vivant le plus proche du viseur au tick du tir. La séquence awareness enregistre disponibilité de la cible, distance angulaire, repérage direct, alignement caché, repérage direct et par coéquipier récent, ainsi que distance et âge du dernier son ennemi.
 
 `build_awareness_dataset.py` traite les paires JSON/Parquet CS2CD brutes sans remplacer les sorties M3. Il écrit fenêtres enrichies, caractéristiques agrégées et NPZ temporel fusionné à 15 canaux. `train_awareness.py` entraîne un Transformer avec les six canaux aim M7 et neuf canaux awareness. `evaluate_awareness.py` compare M8 au M7 gelé sur des lignes de validation et de test alignées. Le gate autorise au maximum 0,01 de baisse de ROC-AUC ou PR-AUC, impose des bornes basses bootstrap supérieures à -0,02 et autorise au maximum deux points de FPR supplémentaires à rappel de validation égal.

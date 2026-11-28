@@ -32,7 +32,7 @@ Pour analyser une démo avec le modèle fusionné M8 validé, fournissez un fich
 
 Ouvrez `demo_analyzer/data/processed/manual_analysis/report.md` pour les classements et les liens PNG ; `report.json` contient toutes les fenêtres évaluées. Sans `--output`, les rapports sont envoyés vers `<demo stem>_analysis/` dans le répertoire de travail.
 
-Une copie fraîche inclut le bundle M8 validé et ses métadonnées, mais pas les démos : les fichiers `.dem` sont ignorés par Git. L'inférence n'entraîne jamais de modèle ; consultez [les prérequis du modèle](docs/demo_analyzer_memory.fr.md#reproducible-validation) pour la procédure séparée de reproductibilité et la nécessité d'un ensemble de données.
+Une copie fraîche inclut le bundle M8 validé et ses métadonnées, mais pas les démos : les fichiers `.dem` sont ignorés par Git. L'inférence n'entraîne jamais de modèle ; consultez [les prérequis du modèle](docs/demo_analyzer_memory.fr.md#m8-reproducibility) pour la procédure séparée de reproductibilité et la nécessité d'un ensemble de données.
 
 <a id="contents"></a>
 ## Contenus
@@ -355,8 +355,8 @@ Le support technique et le gate de non-régression gelé sont terminés. La tél
 .\.venv\Scripts\python.exe -m pytest -q --basetemp=.pytest_tmp
 .\.venv\Scripts\awpy.exe get
 .\.venv\Scripts\python.exe demo_analyzer/scripts/build_awareness_dataset.py --workers 4
-.\.venv\Scripts\python.exe demo_analyzer/scripts/train_awareness.py --device auto
-.\.venv\Scripts\python.exe demo_analyzer/scripts/evaluate_awareness.py --bootstrap-draws 1000
+.\.venv\Scripts\python.exe demo_analyzer/scripts/train_awareness.py --device auto --output demo_analyzer/data/processed/m8_candidate/transformer.pt
+.\.venv\Scripts\python.exe demo_analyzer/scripts/evaluate_awareness.py --bootstrap-draws 1000 --m8-model demo_analyzer/data/processed/m8_candidate/transformer.pt --output demo_analyzer/data/processed/m8_candidate/validation.json
 cs2guard analyze match.dem --model demo_analyzer/models/awareness/transformer_v1.pt --visibility-check telemetry
 ```
 
@@ -535,6 +535,7 @@ Server Stream ───┘
 
 * scikit-learn
 * joblib (persistance des modèles)
+* PyTorch et modèles temporels (M7)
 
 L'approche de boosting graduel utilise `HistGradientBoostingClassifier` de scikit-learn.
 
@@ -547,7 +548,6 @@ L'approche de boosting graduel utilise `HistGradientBoostingClassifier` de sciki
 <a id="planned--under-investigation"></a>
 ## À venir / En étude
 
-* PyTorch et modèles temporels (M7)
 * Ingérence en temps réel et traitement en flux de télémétrie (M9–M10)
 * XGBoost / LightGBM et Jupyter restent des candidats de la pile initiale ; ils ne sont pas des dépendances intégrées.
 
@@ -577,7 +577,7 @@ Behavioral Scores
 Global Suspicion Score
 ```
 
-Les scores comportementaux supplémentaires et leur combinaison restent des recherches futures.
+M8 combine déjà les signaux de visée et d’awareness dans l’analyse hors ligne. L’ingestion de télémétrie et l’inférence en temps réel sont prévues pour M9–M10.
 
 ---
 

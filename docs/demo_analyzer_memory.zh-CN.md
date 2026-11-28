@@ -2142,6 +2142,13 @@ python demo_analyzer/scripts/train_temporal.py --device cuda --models transforme
 <a id="future-milestones"></a>
 # M8 - Awareness 分析工程实现
 
+<a id="m8-reproducibility"></a>
+## 运行或复现 M8
+
+推理需要本地 `.dem` 文件、版本库中的 M8 `.pt` 文件及其同目录下的 `.json` 文件。训练和评估候选模型需要原始 CS2CD JSON/Parquet 文件对，请参照 [README 中的 M8 命令](../README.zh-CN.md#m8--awareness-analysis)。候选模型写入 `demo_analyzer/data/processed/m8_candidate/`。评估默认使用版本库中的 M8 模型。指定 `--m8-model` 可评估候选模型。
+
+报告会显示存在目标的 tick 中的标记遥测覆盖率。覆盖率不足时，依赖可见性的指标和 awareness 百分位不可用。已发布的 v1 模型保留原输入。在发布指标所用的数据集中，声音时间间隔会变化，但声音距离始终为默认值 4096。
+
 M8 现在具备可执行的工程路径。Demo 和 CS2CD 适配器保留队伍、存活状态、姿态和 `approximate_spotted_by` tick 遥测，并将 `player_footstep` 与射击、命中和击杀一起规范化。每个射击窗口优先选择关联受害者；没有关联受害者时，选择射击 tick 上离准星最近的存活敌人。Awareness 序列记录目标可用性、角距离、直接发现、隐藏对齐、最近直接发现、最近队友发现，以及最近敌方声音的距离和时间。
 
 `build_awareness_dataset.py` 直接处理原始 CS2CD JSON/Parquet 对，不覆盖 M3 输出。它生成增强窗口、聚合 awareness 特征和 15 通道融合时序 NPZ。`train_awareness.py` 使用六个 M7 瞄准通道和九个 awareness 通道训练 Transformer。`evaluate_awareness.py` 在对齐的验证和测试样本上比较 M8 与冻结 M7。门槛要求 ROC-AUC 和 PR-AUC 的下降不超过 0.01，配对 bootstrap 下界高于 -0.02，并且在相同验证召回率下 FPR 增幅不超过两个百分点。

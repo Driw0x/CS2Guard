@@ -25,26 +25,24 @@ AWARENESS_CHANNELS = [
     "enemy_sound_distance", "seconds_since_enemy_sound",
 ]
 AWARENESS_FEATURES = [
-    "target_coverage", "mean_enemy_angular_distance", "min_enemy_angular_distance",
+    "target_coverage", "visibility_coverage", "mean_enemy_angular_distance", "min_enemy_angular_distance",
     "hidden_tick_ratio", "hidden_aligned_tick_ratio", "preaim_seconds", "prefire_seconds",
     "shot_before_visibility", "recent_visibility_seconds", "teammate_spotted_tick_ratio", "recent_sound_seconds",
     "recent_sound_distance",
 ]
 
 
-def _ids(value) -> set[str]:
-    if value is None or (isinstance(value, float) and math.isnan(value)):
-        return set()
+def _ids(value) -> set[str] | None:
     if isinstance(value, (list, tuple, set, np.ndarray)):
         return {str(item) for item in value}
     if isinstance(value, str):
         try:
             parsed = ast.literal_eval(value)
         except (SyntaxError, ValueError):
-            return set()
+            return None
         if isinstance(parsed, (list, tuple, set)):
             return {str(item) for item in parsed}
-    return set()
+    return None
 
 
 def _same_team(first: pd.Series, second: pd.Series) -> bool:
@@ -122,6 +120,7 @@ def enrich_awareness_windows(windows: pd.DataFrame, ticks: pd.DataFrame, events:
     result["enemy_sound_distance"] = MAX_SOUND_DISTANCE
     result["seconds_since_enemy_sound"] = MAX_CONTEXT_SECONDS
     result["target_id"] = None
+    result["visibility_available"] = False
     tick_rows = {}
     players_by_tick = {}
     team_sources = {}
@@ -148,6 +147,7 @@ def enrich_awareness_windows(windows: pd.DataFrame, ticks: pd.DataFrame, events:
         sounds_by_player[str(player_id)] = (ordered["tick"].astype(int).tolist(), ordered.to_dict("records"))
     values = {column: result[column].to_dict() for column in AWARENESS_CHANNELS}
     targets = result["target_id"].to_dict()
+    visibility_available = result["visibility_available"].to_dict()
 
     for _, window in result.groupby("window_id", sort=False):
         shot_tick = int(window.iloc[0]["shot_tick"])
@@ -165,6 +165,9 @@ def enrich_awareness_windows(windows: pd.DataFrame, ticks: pd.DataFrame, events:
             if target is None or not bool(getattr(target, "is_alive", True)):
                 continue
             spotted_by = _ids(getattr(target, "approximate_spotted_by", None))
+            visibility_available[index] = spotted_by is not None
+            # Keep the v1 model inputs compatible. Reports track missing telemetry separately.
+            spotted_by = spotted_by or set()
             visible = actor_source in spotted_by
             team = _team_value(actor)
             teammates = team_sources.get((tick, team), set()) - {actor_source}
@@ -197,6 +200,7 @@ def enrich_awareness_windows(windows: pd.DataFrame, ticks: pd.DataFrame, events:
     for column, column_values in values.items():
         result[column] = pd.Series(column_values)
     result["target_id"] = pd.Series(targets)
+    result["visibility_available"] = pd.Series(visibility_available)
     return result
 
 
@@ -208,6 +212,8 @@ def awareness_features(window: pd.DataFrame, *, tick_rate: float = TICK_RATE) ->
     ordered = window.sort_values("window_offset")
     available = ordered["target_available"].astype(bool)
     target = ordered.loc[available]
+    visibility_coverage = float(target["visibility_available"].mean()) if len(target) else 0.0
+    has_visibility = visibility_coverage == 1.0
     hidden = target[~target["enemy_visible"].astype(bool)]
     visible_ticks = target.index[target["enemy_visible"].astype(bool)].tolist()
     aligned_hidden = hidden["hidden_alignment"].le(5.0)
@@ -222,15 +228,16 @@ def awareness_features(window: pd.DataFrame, *, tick_rate: float = TICK_RATE) ->
     return {
         "target_id": next((str(value) for value in ordered["target_id"] if value is not None), None),
         "target_coverage": float(available.mean()),
+        "visibility_coverage": visibility_coverage,
         "mean_enemy_angular_distance": float(target["enemy_angular_distance"].mean()) if not target.empty else 180.0,
         "min_enemy_angular_distance": float(target["enemy_angular_distance"].min()) if not target.empty else 180.0,
-        "hidden_tick_ratio": float(len(hidden) / len(target)) if len(target) else 0.0,
-        "hidden_aligned_tick_ratio": float(aligned_hidden.mean()) if len(hidden) else 0.0,
-        "preaim_seconds": float(preaim),
-        "prefire_seconds": float(prefire),
-        "shot_before_visibility": float(bool(len(target)) and not visible_ticks),
-        "recent_visibility_seconds": float(ordered.iloc[-1]["seconds_since_visible"]),
-        "teammate_spotted_tick_ratio": float(target["teammate_spotted"].mean()) if not target.empty else 0.0,
+        "hidden_tick_ratio": float(len(hidden) / len(target)) if has_visibility else None,
+        "hidden_aligned_tick_ratio": (float(aligned_hidden.mean()) if len(hidden) else 0.0) if has_visibility else None,
+        "preaim_seconds": float(preaim) if has_visibility else None,
+        "prefire_seconds": float(prefire) if has_visibility else None,
+        "shot_before_visibility": float(not visible_ticks) if has_visibility else None,
+        "recent_visibility_seconds": float(ordered.iloc[-1]["seconds_since_visible"]) if has_visibility else None,
+        "teammate_spotted_tick_ratio": float(target["teammate_spotted"].mean()) if has_visibility else None,
         "recent_sound_seconds": float(ordered.iloc[-1]["seconds_since_enemy_sound"]),
         "recent_sound_distance": float(ordered.iloc[-1]["enemy_sound_distance"]),
     }
@@ -242,12 +249,13 @@ def awareness_anomaly_score(features: dict, reference: dict | None) -> float | N
         return None
     percentiles = []
     for name, quantiles in reference.items():
-        if name not in features or not quantiles:
+        value = features.get(name)
+        if value is None or not math.isfinite(value) or not quantiles:
             continue
         values = np.asarray(quantiles, dtype=float)
         if not np.isfinite(values).all():
             continue
-        percentiles.append(float(np.searchsorted(values, float(features[name]), side="right") / len(values)))
+        percentiles.append(float(np.searchsorted(values, value, side="right") / len(values)))
     return float(np.mean(percentiles)) if percentiles else None
 
 

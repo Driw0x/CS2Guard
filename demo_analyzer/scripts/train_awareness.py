@@ -21,7 +21,7 @@ def parse_args():
     parser = argparse.ArgumentParser()
     parser.add_argument("--dataset", type=Path, default=ROOT / "data" / "processed" / "awareness_dataset.npz")
     parser.add_argument("--features", type=Path, default=ROOT / "data" / "processed" / "awareness_features.csv")
-    parser.add_argument("--output", type=Path, default=ROOT / "models" / "awareness" / "transformer_v1.pt")
+    parser.add_argument("--output", type=Path, default=ROOT / "data" / "processed" / "m8_candidate" / "transformer.pt")
     parser.add_argument("--epochs", type=int, default=20)
     parser.add_argument("--device", choices=("auto", "cpu", "cuda"), default="auto")
     return parser.parse_args()
@@ -37,11 +37,13 @@ def main():
     test_scores = predict_probabilities(model, arrays["X"][arrays["split"] == "test"], device=device)
     features = pd.read_csv(args.features).set_index("window_id").loc[arrays["window_id"]]
     legitimate_train = features[(arrays["split"] == "train") & features["label"].eq("legitimate").to_numpy()]
-    reference = {
-        name: np.quantile(legitimate_train[name].astype(float), np.linspace(0, 1, 101)).tolist()
-        for name in ("hidden_aligned_tick_ratio", "preaim_seconds")
-        if name in legitimate_train and not legitimate_train.empty
-    }
+    reference = {}
+    for name in ("hidden_aligned_tick_ratio", "preaim_seconds"):
+        if name not in legitimate_train:
+            continue
+        values = legitimate_train[name].dropna().astype(float)
+        if not values.empty:
+            reference[name] = np.quantile(values, np.linspace(0, 1, 101)).tolist()
     metadata = {
         "model_family": "temporal", "model_name": "awareness_transformer", "version": "v1",
         "architecture": "transformer", "hidden_size": 32,
