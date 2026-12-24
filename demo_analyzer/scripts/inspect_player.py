@@ -2,7 +2,8 @@ from pathlib import Path
 from demoparser2 import DemoParser
 
 
-DEMO_PATH = Path('data/raw/train_sources/demo/2026-09-01_19-31-10_17_de_inferno_team_Kay_vs_team_YY.dem')
+ROOT = Path(__file__).resolve().parents[1]
+DEMO_PATH = ROOT / 'data/raw/train_sources/demo/2026-09-01_19-31-10_17_de_inferno_team_Kay_vs_team_YY.dem'
 PLAYER_NAME = ''
 
 

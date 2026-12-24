@@ -45,17 +45,6 @@ def _ids(value) -> set[str] | None:
     return None
 
 
-def _same_team(first: pd.Series, second: pd.Series) -> bool:
-    for column in ("team_num", "team_name"):
-        if column in first.index and column in second.index and pd.notna(first[column]) and pd.notna(second[column]):
-            return first[column] == second[column]
-    return False
-
-
-def _alive(row: pd.Series) -> bool:
-    return bool(row.get("is_alive", True))
-
-
 def _team_value(row):
     team = getattr(row, "team_num", None)
     if team is None or pd.isna(team):

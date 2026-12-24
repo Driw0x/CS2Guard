@@ -4,7 +4,8 @@ import pandas as pd
 
 from cs2guard_demo.supervised import analyze_thresholds, prepare_supervised_data, split_labeled_dataset, train_tuned_models
 
-INPUT = Path("data/processed/supervised_dataset.csv")
+ROOT = Path(__file__).resolve().parents[1]
+INPUT = ROOT / "data/processed/supervised_dataset.csv"
 TEST_SIZE = 0.2
 RANDOM_STATE = 42
 THRESHOLDS = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]

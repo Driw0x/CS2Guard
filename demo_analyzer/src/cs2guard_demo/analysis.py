@@ -1,4 +1,4 @@
-"""Offline demo inference using the M2/M3 features and a persisted M5 model."""
+"""Offline demo inference with a persisted M5 (feature), M7 (temporal) or M8 (awareness) model."""
 
 import json
 from pathlib import Path
@@ -237,7 +237,7 @@ def analyze_demo(demo_path: str | Path, model_path: str | Path, output_dir: str 
             normalization = metadata["normalization"]
             temporal_sequences = normalize_sequences(temporal_sequences, normalization["mean"], normalization["scale"])
             scores = predict_probabilities(model, temporal_sequences, device="cpu")
-            temporal_importance = occlusion_importance(model, temporal_sequences)
+            temporal_importance = occlusion_importance(model, temporal_sequences, device="cpu")
             attribution = None
         else:
             inputs = prepare_features(features)

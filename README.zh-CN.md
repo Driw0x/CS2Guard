@@ -472,12 +472,12 @@ Suspicion Score
 ```text
 CS2Guard/
 │
-├── data/
-│
 ├── demo_analyzer/
 │   ├── data/
 │   ├── models/
-│   │   └── supervised/
+│   │   ├── supervised/
+│   │   ├── temporal/
+│   │   └── awareness/
 │   ├── scripts/
 │   ├── src/
 │   │   └── cs2guard_demo/
@@ -489,8 +489,16 @@ CS2Guard/
 │   │       ├── parser/
 │   │       ├── supervised/
 │   │       ├── utils/
-│   │       └── visualization/
+│   │       ├── visualization/
+│   │       ├── analysis.py
+│   │       ├── awareness.py
+│   │       ├── temporal.py
+│   │       ├── temporal_models.py
+│   │       ├── validation.py
+│   │       └── cli.py
 │   └── tests/
+├── docs/
+└── server_side/
 ```
 
 演示文件及未来服务器适配器旨在实现共享的游戏状态表示与分析流水线：

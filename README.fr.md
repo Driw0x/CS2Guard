@@ -472,12 +472,12 @@ Intégrer le moteur de détection dans un environnement côté serveur de CS2.
 ```text
 CS2Guard/
 │
-├── data/
-│
 ├── demo_analyzer/
 │   ├── data/
 │   ├── models/
-│   │   └── supervised/
+│   │   ├── supervised/
+│   │   ├── temporal/
+│   │   └── awareness/
 │   ├── scripts/
 │   ├── src/
 │   │   └── cs2guard_demo/
@@ -489,8 +489,16 @@ CS2Guard/
 │   │       ├── parser/
 │   │       ├── supervised/
 │   │       ├── utils/
-│   │       └── visualization/
+│   │       ├── visualization/
+│   │       ├── analysis.py
+│   │       ├── awareness.py
+│   │       ├── temporal.py
+│   │       ├── temporal_models.py
+│   │       ├── validation.py
+│   │       └── cli.py
 │   └── tests/
+├── docs/
+└── server_side/
 ```
 
 Les adaptateurs de démonstration et les futurs serveurs ciblent une représentation partagée de l'état de jeu et un pipeline d'analyse commun :

@@ -3,7 +3,8 @@ from pathlib import Path
 from cs2guard_demo.dataset import DatasetBuilder, validate_aim_feature_schema, validate_event_schema, validate_tick_schema
 from cs2guard_demo.dataset.adapters import DemoAdapter
 
-DEMO_PATH = Path("data/raw/train_sources/demo/test.dem")
+ROOT = Path(__file__).resolve().parents[1]
+DEMO_PATH = ROOT / "data/raw/train_sources/demo/test.dem"
 
 
 def main() -> None:

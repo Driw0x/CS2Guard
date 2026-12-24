@@ -8,9 +8,10 @@ import pandas as pd
 from cs2guard_demo.dataset import EVENT_COLUMNS, TICK_COLUMNS, DatasetBuilder, validate_aim_feature_schema, validate_event_schema, validate_tick_schema
 from cs2guard_demo.dataset.adapters import CS2CDAdapter, DemoAdapter
 
-DEMO_DIRECTORY = Path("data/raw/train_sources/demo")
-CS2CD_DIRECTORY = Path("data/raw/train_sources/cs2cd")
-OUTPUT_DIRECTORY = Path("data/processed")
+ROOT = Path(__file__).resolve().parents[1]
+DEMO_DIRECTORY = ROOT / "data/raw/train_sources/demo"
+CS2CD_DIRECTORY = ROOT / "data/raw/train_sources/cs2cd"
+OUTPUT_DIRECTORY = ROOT / "data/processed"
 CHECKPOINT_FILE = OUTPUT_DIRECTORY / ".build_checkpoint.json"
 OUTPUT_FILES = {
     "events": "events.csv",

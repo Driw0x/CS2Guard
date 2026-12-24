@@ -4,7 +4,8 @@ import pandas as pd
 
 from cs2guard_demo.supervised import prepare_supervised_data, split_labeled_dataset, tune_gradient_boosting, tune_random_forest
 
-INPUT = Path("data/processed/supervised_dataset.csv")
+ROOT = Path(__file__).resolve().parents[1]
+INPUT = ROOT / "data/processed/supervised_dataset.csv"
 TEST_SIZE = 0.2
 RANDOM_STATE = 42
 N_ITER = 6

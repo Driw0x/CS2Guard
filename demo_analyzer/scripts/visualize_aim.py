@@ -5,7 +5,8 @@ from cs2guard_demo.parser import DemoParser
 from cs2guard_demo.visualization import plot_aim_trajectory
 
 
-DEMO_PATH = Path('data/raw/train_sources/demo/test.dem')
+ROOT = Path(__file__).resolve().parents[1]
+DEMO_PATH = ROOT / 'data/raw/train_sources/demo/test.dem'
 TICK_RATE = 64.0
 PRE_SHOT_TICKS = 12
 POST_SHOT_TICKS = 4

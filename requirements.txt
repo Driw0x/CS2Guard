@@ -1,5 +1,8 @@
 demoparser2
+pandas
 pyarrow
+numpy
+joblib
 pytest
 matplotlib
 scikit-learn

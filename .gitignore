@@ -1,7 +1,6 @@
 *.dem
 *.json
 *.csv
-*.json
 !demo_analyzer/models/supervised/*.json
 *.parquet
 *.joblib

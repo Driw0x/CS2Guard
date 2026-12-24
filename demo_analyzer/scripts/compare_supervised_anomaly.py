@@ -4,7 +4,8 @@ import pandas as pd
 
 from cs2guard_demo.supervised import aggregate_player_scores, evaluate_ranked_scores, prepare_supervised_data, score_lof_held_out, split_labeled_dataset, train_tuned_models
 
-INPUT = Path("data/processed/supervised_dataset.csv")
+ROOT = Path(__file__).resolve().parents[1]
+INPUT = ROOT / "data/processed/supervised_dataset.csv"
 TEST_SIZE = 0.2
 RANDOM_STATE = 42
 

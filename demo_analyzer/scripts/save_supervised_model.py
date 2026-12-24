@@ -5,8 +5,9 @@ import pandas as pd
 from cs2guard_demo.detection import FEATURE_COLUMNS
 from cs2guard_demo.supervised import LABEL_TO_TARGET, aggregate_player_scores, create_tuned_models, evaluate_model, evaluate_ranked_scores, prepare_supervised_data, save_model_bundle, split_labeled_dataset
 
-INPUT = Path("data/processed/supervised_dataset.csv")
-OUTPUT_DIR = Path("models/supervised")
+ROOT = Path(__file__).resolve().parents[1]
+INPUT = ROOT / "data/processed/supervised_dataset.csv"
+OUTPUT_DIR = ROOT / "models/supervised"
 MODEL_NAME = "random_forest"
 MODEL_VERSION = "v1"
 TEST_SIZE = 0.2

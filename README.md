@@ -454,12 +454,12 @@ Integrate the detection engine into a CS2 server-side environment.
 ```text
 CS2Guard/
 │
-├── data/
-│
 ├── demo_analyzer/
 │   ├── data/
 │   ├── models/
-│   │   └── supervised/
+│   │   ├── supervised/
+│   │   ├── temporal/
+│   │   └── awareness/
 │   ├── scripts/
 │   ├── src/
 │   │   └── cs2guard_demo/
@@ -471,8 +471,16 @@ CS2Guard/
 │   │       ├── parser/
 │   │       ├── supervised/
 │   │       ├── utils/
-│   │       └── visualization/
+│   │       ├── visualization/
+│   │       ├── analysis.py
+│   │       ├── awareness.py
+│   │       ├── temporal.py
+│   │       ├── temporal_models.py
+│   │       ├── validation.py
+│   │       └── cli.py
 │   └── tests/
+├── docs/
+└── server_side/
 ```
 
 Demo and future server adapters target a shared game-state representation and analysis pipeline:

@@ -14,7 +14,7 @@ import torch
 from cs2guard_demo.detection.anomaly import prepare_features
 from cs2guard_demo.supervised import LABEL_TO_TARGET, aggregate_player_scores
 from cs2guard_demo.temporal import (
-    TEMPORAL_CHANNELS, TICK_RATE, WINDOW_SIZE, load_temporal_dataset,
+    TICK_RATE, WINDOW_SIZE, load_temporal_dataset,
     paired_match_bootstrap_difference, save_baseline_bundle, temporal_metrics,
     train_temporal_baselines,
 )

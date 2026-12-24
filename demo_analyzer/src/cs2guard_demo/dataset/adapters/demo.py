@@ -43,7 +43,9 @@ class DemoAdapter:
         if ticks.empty:
             return pd.DataFrame(columns=["source", "match_id", "player_id", "source_player_id", "identity_scope", "label", "tick", "x", "y", "z", "yaw", "pitch"])
 
-        ticks = ticks[ticks.apply(lambda row: is_valid_player(row["steamid"], row["name"]), axis=1)].copy()
+        valid_ids = pd.to_numeric(ticks["steamid"], errors="coerce").gt(0)
+        valid_names = ticks["name"].map(lambda name: isinstance(name, str) and bool(name.strip()))
+        ticks = ticks[valid_ids & valid_names].copy()
         ticks["source_player_id"] = ticks["steamid"].map(lambda value: str(int(value)))
         ticks["player_id"] = ticks["source_player_id"].map(self._canonical_player_id)
         ticks["source"] = SOURCE

@@ -2,7 +2,8 @@ from pathlib import Path
 from cs2guard_demo.parser import DemoParser
 
 
-DEMO_PATH = Path('data/raw/train_sources/demo/test.dem')
+ROOT = Path(__file__).resolve().parents[1]
+DEMO_PATH = ROOT / 'data/raw/train_sources/demo/test.dem'
 
 
 def main():

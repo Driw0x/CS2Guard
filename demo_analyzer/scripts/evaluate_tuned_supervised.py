@@ -5,7 +5,8 @@ import pandas as pd
 from cs2guard_demo.supervised import evaluate_model, prepare_supervised_data, split_labeled_dataset, train_tuned_models
 from cs2guard_demo.supervised.evaluation import print_metrics
 
-INPUT = Path("data/processed/supervised_dataset.csv")
+ROOT = Path(__file__).resolve().parents[1]
+INPUT = ROOT / "data/processed/supervised_dataset.csv"
 TEST_SIZE = 0.2
 RANDOM_STATE = 42
 

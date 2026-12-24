@@ -5,8 +5,9 @@ import pandas as pd
 from cs2guard_demo.detection import FEATURE_COLUMNS
 from cs2guard_demo.supervised import build_labeled_dataset
 
-INPUT = Path("data/processed/aim_features.csv")
-OUTPUT = Path("data/processed/supervised_dataset.csv")
+ROOT = Path(__file__).resolve().parents[1]
+INPUT = ROOT / "data/processed/aim_features.csv"
+OUTPUT = ROOT / "data/processed/supervised_dataset.csv"
 
 
 def main() -> None:
